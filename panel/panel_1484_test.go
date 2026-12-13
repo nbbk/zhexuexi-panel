@@ -65,7 +65,7 @@ func TestVersion1484(t *testing.T) {
 	}
 	js := string(aj)
 	for _, want := range []string{
-		`const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'subconvert', 'tutorial', 'settings']`,
+		`const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'onlinestats', 'nodes', 'subconvert', 'tutorial', 'settings']`,
 		`(managerOnly ? 'trafficdash' : 'overview')`,
 		`if (managerOnly && !MANAGER_PAGES.includes(page)) page = 'trafficdash'`,
 		`else if (page === 'trafficdash') return loadTrafficDash();`,

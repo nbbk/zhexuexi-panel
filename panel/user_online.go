@@ -86,13 +86,32 @@ func userOnlineAt(lastActiveAt int64, now time.Time) bool {
 // 统计卡与用户列表共用同一口径）。只数订阅用户（SubUsers），
 // 独立合并订阅不在内。
 func (s *Server) onlineUserCounts(now time.Time) (online, total int) {
+	online, total, _, _ = s.onlineStatsCounts(now)
+	return online, total
+}
+
+// onlineStatsCounts 在线统计页三卡共用计数（v1.4.105）：当前在线、
+// 总用户、今日活跃、从未活跃。今日活跃 = 最近活跃时间在服务器
+// 本地时区今天零点之后（含零点整）；从未活跃 = 从没记过活跃
+// 时间。只数订阅用户，口径与 onlineUserCounts 一致。
+func (s *Server) onlineStatsCounts(now time.Time) (online, total, todayActive, neverActive int) {
 	total = len(s.cfg.SubUsers)
+	y, m, d := now.Date()
+	dayStart := time.Date(y, m, d, 0, 0, 0, 0, now.Location()).Unix()
 	for _, u := range s.cfg.SubUsers {
-		if userOnlineAt(s.userTraffic.lastActiveOf(userSubKey("subuser", u.ID)), now) {
+		la := s.userTraffic.lastActiveOf(userSubKey("subuser", u.ID))
+		if la <= 0 {
+			neverActive++
+			continue
+		}
+		if userOnlineAt(la, now) {
 			online++
 		}
+		if la >= dayStart {
+			todayActive++
+		}
 	}
-	return online, total
+	return online, total, todayActive, neverActive
 }
 
 // offlineDurationText 离线时长人话（与前端 fmtOfflineDur 同口径，

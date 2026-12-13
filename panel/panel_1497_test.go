@@ -26,22 +26,22 @@ import (
 	"testing"
 )
 
-// TestVersion1497 版本号与 VERSION 文件都是 1.4.104。
+// TestVersion1497 版本号与 VERSION 文件都是 1.4.105。
 func TestVersion1497(t *testing.T) {
-	if Version != "1.4.104" {
-		t.Fatalf("Version 应为 1.4.104，实际 %q", Version)
+	if Version != "1.4.105" {
+		t.Fatalf("Version 应为 1.4.105，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.104" {
-		t.Fatalf("VERSION 文件应为 1.4.104，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.105" {
+		t.Fatalf("VERSION 文件应为 1.4.105，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1497 CHANGELOG 有 v1.4.104 一节（置顶，在 v1.4.103 之上），
-// 写明 1.4.104 的内容（在线、离线、最近活跃）；v1.4.103 一节仍在下面，仍提弹窗选、新建、radio（历史不动）；v1.4.102 一节仍在下面，仍提七套主题、布局、液态玻璃（历史不动）；v1.4.101 一节仍在下面，仍提 液态玻璃、置顶栏、弹簧（历史不动）；v1.4.98 一节仍在下面，仍提
+// TestChangelog1497 CHANGELOG 有 v1.4.105 一节（置顶，在 v1.4.104 之上），
+// 写明 1.4.105 的内容（在线统计、独立页面、今日活跃）；v1.4.104 一节仍在下面，仍提在线、离线、最近活跃（历史不动）；v1.4.103 一节仍在下面，仍提弹窗选、新建、radio（历史不动）；v1.4.102 一节仍在下面，仍提七套主题、布局、液态玻璃（历史不动）；v1.4.101 一节仍在下面，仍提 液态玻璃、置顶栏、弹簧（历史不动）；v1.4.98 一节仍在下面，仍提
 // 感叹号、说明弹窗、入站编辑（历史不动）；v1.4.97 一节仍在下面，仍提
 // 普通、Flow、回填（历史不动）；v1.4.96 一节仍在下面，仍提
 // 确认框、下拉、Flow（历史不动）。
@@ -51,20 +51,33 @@ func TestChangelog1497(t *testing.T) {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.104") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.104 一节")
+	if !strings.Contains(s, "### v1.4.105") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.105 一节")
 	}
-	if strings.Index(s, "### v1.4.104") > strings.Index(s, "### v1.4.103") {
-		t.Fatal("CHANGELOG.md 里 v1.4.104 一节应在 v1.4.103 之上（置顶）")
+	if strings.Index(s, "### v1.4.105") > strings.Index(s, "### v1.4.104") {
+		t.Fatal("CHANGELOG.md 里 v1.4.105 一节应在 v1.4.104 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.104"):]
+	sec := s[strings.Index(s, "### v1.4.105"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"在线", "离线", "最近活跃"} {
+	for _, want := range []string{"在线统计", "独立页面", "今日活跃"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.104 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.105 一节应提到：%s", want)
 		}
+	}
+	// v1.4.104 一节仍在下面，历史内容不动：仍提 在线、离线、最近活跃。
+	sec104 := s[strings.Index(s, "### v1.4.104"):]
+	if i := strings.Index(sec104[10:], "\n### v"); i >= 0 {
+		sec104 = sec104[:10+i]
+	}
+	for _, want := range []string{"在线", "离线", "最近活跃"} {
+		if !strings.Contains(sec104, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.104 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.104") > strings.Index(s, "### v1.4.103") {
+		t.Fatal("CHANGELOG.md 里 v1.4.104 一节应在 v1.4.103 之上（历史）")
 	}
 	// v1.4.103 一节仍在下面，历史内容不动：仍提 弹窗选、新建、radio。
 	sec103 := s[strings.Index(s, "### v1.4.103"):]
@@ -166,7 +179,7 @@ func TestChangelog1497(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1497 仓库教程的版本现状句是 1.4.104，并提到普通
+// TestTutorialVersion1497 仓库教程的版本现状句是 1.4.105，并提到普通
 // VLESS 入站的 Flow（普通 VLESS+REALITY 入站的 Flow 同样是
 // xtls-rprx-vision，与订阅链接里的 flow 参数一致）。
 func TestTutorialVersion1497(t *testing.T) {
@@ -174,8 +187,8 @@ func TestTutorialVersion1497(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.104** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.104")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.105** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.105")
 	}
 	if !strings.Contains(string(tut), "普通 VLESS+REALITY 入站的 Flow 同样是 xtls-rprx-vision") {
 		t.Fatal("TUTORIAL.md 应提到普通 VLESS 入站的 Flow（xtls-rprx-vision）")

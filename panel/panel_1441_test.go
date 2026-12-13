@@ -20,14 +20,14 @@ import (
 )
 
 func TestVersion1441(t *testing.T) {
-	if Version != "1.4.104" {
+	if Version != "1.4.105" {
 		t.Fatalf("Version 应为 1.4.41，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.104" {
+	if strings.TrimSpace(string(vb)) != "1.4.105" {
 		t.Fatalf("VERSION 文件应为 1.4.41，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -149,8 +149,8 @@ func TestLayoutStructure1441(t *testing.T) {
 			stack = append(stack, openTag{name: name, attrs: attrs})
 		}
 	}
-	if len(sections) != 15 {
-		t.Fatalf("section.page 应有 15 个，实际 %d", len(sections))
+	if len(sections) != 16 { // v1.4.105 加在线统计页
+		t.Fatalf("section.page 应有 16 个，实际 %d", len(sections))
 	}
 	for _, s := range sections {
 		if !s.inMain {
@@ -446,7 +446,7 @@ func TestHandleMeMachineIP1441(t *testing.T) {
 	if resp["machine_ip"] != "10.0.0.5" {
 		t.Fatalf("/api/v1/me 应带 machine_ip=10.0.0.5，实际 %v", resp)
 	}
-	if resp["version"] != "1.4.104" {
+	if resp["version"] != "1.4.105" {
 		t.Fatalf("/api/v1/me 的 version 应为 1.4.41，实际 %v", resp["version"])
 	}
 }

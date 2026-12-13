@@ -59,7 +59,7 @@ func TestVersion1485(t *testing.T) {
 	js := string(aj)
 	for _, want := range []string{
 		`PAGES.push({ id: 'subconvert', title: '订阅转换', icon: PAGES.find((p) => p.id === 'links').icon });`,
-		`const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'subconvert', 'tutorial', 'settings']`,
+		`const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'onlinestats', 'nodes', 'subconvert', 'tutorial', 'settings']`,
 		`else if (page === 'subconvert') return loadSubConvert();`,
 		`async function loadSubConvert()`,
 		`function renderSubConvert()`,

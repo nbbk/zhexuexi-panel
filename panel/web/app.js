@@ -363,6 +363,9 @@ const PAGES = [
 // icon 仍为 13 个）。
 PAGES.push({ id: 'trafficdash', title: '流量', icon: PAGES.find((p) => p.id === 'traffic').icon, managerOnly: true });
 PAGES.push({ id: 'subconvert', title: '订阅转换', icon: PAGES.find((p) => p.id === 'links').icon });
+// v1.4.105：在线统计独立页（管理面板与完整面板都显示，图标复用
+// 订阅页的，不另写内联 SVG）。
+PAGES.push({ id: 'onlinestats', title: '在线统计', icon: PAGES.find((p) => p.id === 'subscription').icon });
 let currentPage = 'overview';
 let landingsCache = [];
 let statusCache = null;
@@ -371,7 +374,7 @@ let logsTimer = null;
 // 管理面板模式（v1.2.8）：true = 这台面板只做集中管理；本地页全部隐藏，
 // 只留集中管理、订阅、节点与设置；由 /api/v1/me 下发，设置页可切换（切完整页刷新）。
 let managerOnly = false;
-const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'nodes', 'subconvert', 'tutorial', 'settings'];
+const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'onlinestats', 'nodes', 'subconvert', 'tutorial', 'settings'];
 function visiblePages() {
   if (!managerOnly) return PAGES.filter((p) => !p.managerOnly);
   // 管理面板模式：按 MANAGER_PAGES 的顺序排（集中管理在前，设置在后），
@@ -475,6 +478,7 @@ function loadPage(page) {
   else if (page === 'traffic') return loadTrafficPage();
   else if (page === 'trafficdash') return loadTrafficDash();
   else if (page === 'subconvert') return loadSubConvert();
+  else if (page === 'onlinestats') return loadOnlineStats();
   else if (page === 'central') return loadCentral();
   else if (page === 'tutorial') return loadTutorialPage();
   return Promise.resolve();
@@ -703,14 +707,15 @@ async function loadOverview() {
       statCard('realm 状态', r.running ? '<span class="dot green"></span>运行中' : '<span class="dot red"></span>未运行', '版本 ' + esc(r.version || '—')) +
       statCard('已运行时间', fmtDur(r.uptime_seconds || 0), 'BBR：' + (r.bbr ? '已开启' : '未开启')) +
       statCard('落地数量', String(landingsCache.length) + ' 个', '分流：80 ' + (s.share80 ? '分流中' : '直通') + ' / 443 ' + (s.share443 ? '分流中' : '直通')) +
-      // v1.4.104：在线用户卡（口径见用户管理页感叹号），点卡跳用户管理。
-      '<div class="card" id="overview-online-users" role="button" tabindex="0" title="去用户管理看谁在线" style="cursor:pointer"><div class="stat-label">当前在线用户</div><div class="stat-num" style="font-size:22px">' + (s.online_users || 0) + ' / ' + (s.total_users || 0) + ' 人</div><div class="small">最近 5 分钟有流量算在线，点卡看名单</div></div>' +
+      // v1.4.104：在线用户卡（口径见在线统计页感叹号），点卡跳
+      // 在线统计页（v1.4.105 起独立成页）。
+      '<div class="card" id="overview-online-users" role="button" tabindex="0" title="去在线统计看谁在线" style="cursor:pointer"><div class="stat-label">当前在线用户</div><div class="stat-num" style="font-size:22px">' + (s.online_users || 0) + ' / ' + (s.total_users || 0) + ' 人</div><div class="small">最近 5 分钟有流量算在线，点卡看名单</div></div>' +
       statCard('面板版本', esc(s.panel_version || '—'), '端口默认 11111，可在设置里改');
     const onlineCard = $('#overview-online-users');
     if (onlineCard) {
-      const goUsers = () => { goto('subscription'); if (typeof showSubwsTab === 'function') showSubwsTab('users'); };
-      onlineCard.addEventListener('click', goUsers);
-      onlineCard.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goUsers(); } });
+      const goStats = () => goto('onlinestats');
+      onlineCard.addEventListener('click', goStats);
+      onlineCard.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goStats(); } });
     }
     renderLandingCards();
     // v1.3.20：落地列表搜索（输入即过滤，回到第 1 页）。
@@ -6347,9 +6352,10 @@ function initSettings() {
   // 列表搜索（v1.3.20）：订阅用户、审计日志、备份（落地列表在总览页接线，
   // 合并订阅在集中管理页接线）。
   wireListSearch('#sub-user-search', (q) => { subUserSearch = q; subUserPage = 1; loadSubUsers(); });
-  // v1.4.104：在线筛选/排序与搜索组合用，改动都回到第 1 页防空页。
-  on('#sub-user-online-filter', 'change', (e) => { subUserOnlineFilter = e.target.value; subUserPage = 1; loadSubUsers(); });
-  on('#sub-user-sort', 'change', (e) => { subUserSort = e.target.value; subUserPage = 1; loadSubUsers(); });
+  // v1.4.105：在线统计页搜索/筛选/排序，改动都回到第 1 页防空页。
+  wireListSearch('#online-stats-search', (q) => { onlineStatsSearch = q; onlineStatsPage = 1; renderOnlineStats(); });
+  on('#online-stats-filter', 'change', (e) => { onlineStatsFilter = e.target.value; onlineStatsPage = 1; renderOnlineStats(); });
+  on('#online-stats-sort', 'change', (e) => { onlineStatsSort = e.target.value; onlineStatsPage = 1; renderOnlineStats(); });
   wireListSearch('#audit-search', (q) => { auditSearch = q; auditPage = 1; loadAudit(); });
   wireListSearch('#sched-backup-search', (q) => { schedBackupSearch = q; schedBackupPage = 1; loadSchedBackups(); });
   // v1.4.27：通用订阅卡片已撤，通用订阅的复制/二维码/模式绑定一并撤掉；
@@ -7128,7 +7134,10 @@ function renderTrafficDash() {
   const users = dashSortRows(d.users || [], dashRange, 'user');
   const nodes = dashSortRows(d.nodes || [], dashRange, 'node');
   const inbounds = dashSortRows(d.inbounds || [], dashRange, 'inbound');
-  let h = statusHtml + rangeHtml + cardsHtml + chartHtml;
+  // v1.4.105：管理面板总览（流量看板）在线用户卡，与完整面板
+  // 总览卡同一口径，点卡跳在线统计页。
+  const onlineHtml = '<div class="grid cols-4" style="margin-top:12px"><div class="card" id="dash-online-users" role="button" tabindex="0" title="去在线统计看谁在线" style="cursor:pointer"><div class="stat-label">当前在线用户</div><div class="stat-num" style="font-size:22px">' + (st.online_users || 0) + ' / ' + (st.total_users || 0) + ' 人</div><div class="small">最近 5 分钟有流量算在线，点卡看名单</div></div></div>';
+  let h = statusHtml + onlineHtml + rangeHtml + cardsHtml + chartHtml;
   h += '<div class="card" style="margin-top:12px"><div class="card-title">按用户 <button type="button" class="info-btn" data-info="h194" aria-label="查看说明">!</button></div>' +
     '<div class="table-wrap"><table><thead><tr><th>#</th><th>用户</th><th>档位</th><th>上行</th><th>下行</th><th>合计</th><th class="dash-share">占比</th></tr></thead><tbody>';
   const uPage = paginate(users, dashUserPage, subTreeStoredPageSize());
@@ -7217,6 +7226,11 @@ function renderTrafficDash() {
     renderTrafficDash();
   });
   onIn(wrap, '[data-dash-goto-settings]', 'click', () => goto('settings'));
+  const dashOnline = wrap.querySelector('#dash-online-users');
+  if (dashOnline) {
+    dashOnline.addEventListener('click', () => goto('onlinestats'));
+    dashOnline.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goto('onlinestats'); } });
+  }
   wirePager(wrap, 'dashuser', uPage.cur, uPage.totalPages, (p) => { dashUserPage = p; renderTrafficDash(); });
   wirePager(wrap, 'dashnode', nPage.cur, nPage.totalPages, (p) => { dashNodePage = p; renderTrafficDash(); });
   wirePager(wrap, 'dashinbound', bPage.cur, bPage.totalPages, (p) => { dashInboundPage = p; renderTrafficDash(); });
@@ -8851,7 +8865,11 @@ function rebaseShownSubUrls(domain) {
 // v1.3.20：列表搜索（名字/备注/勾选摘要）+ 分页（每页 20 条）+ 到期徽章 +
 // 每行“二维码”按钮（扫码导入，编的是这条订阅的链接）。
 let subUserPage = 1, subUserSearch = '';
-let subUserOnlineFilter = 'all', subUserSort = 'default'; // v1.4.104：在线筛选与排序
+// v1.4.105：在线统计页状态（筛选/排序/分页/搜索，口径照 1.4.104
+// 用户表那套：筛选搜索叠加、排序在分页前、改条件回第 1 页）。
+let onlineStatsPage = 1, onlineStatsSearch = '';
+let onlineStatsFilter = 'all', onlineStatsSort = 'online-first';
+let onlineStatsCache = null;
 // v1.4.55：订阅页顶部一次性展示条（#sub-user-once）当前显示的是哪个订阅
 // 用户的链接（新建／复制／二维码／轮换时填进）。撤销成功后如果展示的正
 // 是被撤销用户的链接，就把它清掉——那条链接已失效，不能再留在那；显示
@@ -9092,17 +9110,9 @@ async function loadSubUsers() {
   try {
     const r = await api('/api/v1/subscriptions/users');
     const users = r.users || [];
-    const serverNow = r.server_now || Math.floor(Date.now() / 1000);
     if (!users.length) { list.innerHTML = '<p class="muted small">还没有订阅用户：点“新建订阅用户”，选档位、填登录密码，每人一条独立链接。</p>'; return; }
-    let filtered = users.filter((u) => matchSubText(subUserSearch, [u.name, u.note, u.summary, u.kind, u.plan_name, u.username, u.group_name]));
-    // v1.4.104：在线筛选与搜索叠加；排序在分页前做，序号跟着
-    // 显示顺序走。筛选/排序改动时页码已在接线处回到第 1 页，
-    // paginate 还会把越界页码钳回最后一页，不出空页。
-    if (subUserOnlineFilter === 'online') filtered = filtered.filter((u) => u.online);
-    else if (subUserOnlineFilter === 'offline') filtered = filtered.filter((u) => !u.online);
-    if (subUserSort === 'online-first') filtered = filtered.slice().sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.last_active_at || 0) - (a.last_active_at || 0));
-    else if (subUserSort === 'recent') filtered = filtered.slice().sort((a, b) => (b.last_active_at || 0) - (a.last_active_at || 0));
-    if (!filtered.length) { list.innerHTML = '<p class="muted small">没有匹配的订阅用户，换个关键词或状态筛选试试。</p>'; return; }
+    const filtered = users.filter((u) => matchSubText(subUserSearch, [u.name, u.note, u.summary, u.kind, u.plan_name, u.username, u.group_name]));
+    if (!filtered.length) { list.innerHTML = '<p class="muted small">没有匹配的订阅用户，换个关键词试试。</p>'; return; }
     const pg = paginate(filtered, subUserPage);
     subUserPage = pg.cur;
     // v1.4.27：XBoard 式用户表——一行一个用户，列：序号、ID、名字、档位、
@@ -9111,7 +9121,9 @@ async function loadSubUsers() {
     // 只用来看和指认，绝不能当编号用，接口里认人的还是 su- 编号；ID 列旁加
     // 一键复制按钮，点一下复制完整 ID（窄屏上 ID 即使截断显示，复制的也是
     // data 属性里的完整值），成功弹 toast“已复制”（走 copyText）。
-    list.innerHTML = '<h3>订阅用户（在线 ' + (r.online_count || 0) + ' / 共 ' + users.length + ' 人）</h3><div class="table-wrap user-table-wrap"><table><thead><tr><th>序号</th><th>ID</th><th>名字</th><th>档位</th><th>权限组</th><th>已用／总流量</th><th>到期</th><th>注册时间</th><th>状态</th><th>在线状态</th><th class="col-last-active">最近活跃</th><th>链接走直连还是中转</th><th>操作</th></tr></thead><tbody>' +
+    // v1.4.105：在线状态/最近活跃两列已移到「在线统计」独立页，
+    // 用户表恢复 1.4.103 列序，标题旁留在线统计入口链接。
+    list.innerHTML = '<h3>订阅用户 <button class="btn secondary sm" type="button" data-goto-onlinestats>在线统计 →</button></h3><div class="table-wrap user-table-wrap"><table><thead><tr><th>序号</th><th>ID</th><th>名字</th><th>档位</th><th>权限组</th><th>已用／总流量</th><th>到期</th><th>注册时间</th><th>状态</th><th>链接走直连还是中转</th><th>操作</th></tr></thead><tbody>' +
       pg.slice.map((u, i) => '<tr><td>' + ((pg.cur - 1) * pg.per + i + 1) + '</td><td class="mono" title="' + esc(String(u.id)) + '">' + esc(String(u.id)) + ' <button class="btn secondary sm" type="button" data-sub-user-copy-id="' + esc(String(u.id)) + '" title="复制完整 ID">复制</button></td>' +
         '<td>' + esc(u.name || '') + (u.username ? '<br><span class="small muted">' + esc(u.username) + '</span>' : '') + (u.note ? '<br><span class="small muted">（' + esc(u.note) + '）</span>' : '') + '</td>' +
         '<td>' + esc(u.plan_name || '—') + '</td>' +
@@ -9120,14 +9132,14 @@ async function loadSubUsers() {
         '<td>' + expiryBadge(u.expires_at) + '</td>' +
         '<td>' + esc(fmtDate(u.created_at)) + '</td>' +
         '<td>' + subUserStatusCell(u) + '</td>' +
-        '<td>' + subUserOnlineCell(u, serverNow) + '</td>' +
-        '<td class="col-last-active">' + subUserLastActiveCell(u) + '</td>' +
         '<td>' + esc(subLinkModeLabel(u.link_mode)) + '</td>' +
         '<td><button class="btn secondary sm" type="button" data-sub-user-menu="' + esc(u.id) + '">操作</button></td></tr>').join('') +
       '</tbody></table></div>' +
       pagerHtml(pg.total, pg.cur, pg.totalPages, 'subuser') +
       '<p class="muted small">编辑只改档位、勾选与内容，链接不变；撤销只影响那个人，其他人的链接照常；轮换后旧链接立即失效。</p>';
     if (pg.totalPages > 1 || pg.total > 10) wirePager(list, 'subuser', pg.cur, pg.totalPages, (p) => { subUserPage = p; loadSubUsers(); });
+    const goStats = list.querySelector('[data-goto-onlinestats]');
+    if (goStats) goStats.addEventListener('click', () => goto('onlinestats'));
     $$('[data-sub-user-copy-id]', list).forEach((b) => b.addEventListener('click', () => copyText(b.dataset.subUserCopyId, b)));
     $$('[data-sub-user-menu]', list).forEach((b) => b.addEventListener('click', () => {
       const u = users.find((x) => x.id === b.dataset.subUserMenu);
@@ -9135,6 +9147,55 @@ async function loadSubUsers() {
       openUserOpsMenu('user', u);
     }));
   } catch (e) { list.innerHTML = '<div class="error-box">加载失败：' + esc(e.message) + '</div>'; }
+}
+// ---------- 在线统计独立页（v1.4.105） ----------
+// 数据与用户列表同一接口（last_active_at/online/三卡计数随列表回），
+// 口径见感叹号 h205。筛选与搜索叠加、排序在分页前、改条件回第
+// 1 页、paginate 钳制越界页码，交互口径照 1.4.104。
+async function loadOnlineStats() {
+  const wrap = $('#online-stats-body');
+  if (!wrap) return;
+  try {
+    onlineStatsCache = await api('/api/v1/subscriptions/users');
+    renderOnlineStats();
+  } catch (e) { wrap.innerHTML = '<div class="error-box">加载失败：' + esc(e.message) + '</div>'; }
+}
+function renderOnlineStats() {
+  const wrap = $('#online-stats-body');
+  if (!wrap || !onlineStatsCache) return;
+  const r = onlineStatsCache;
+  const users = r.users || [];
+  const serverNow = r.server_now || Math.floor(Date.now() / 1000);
+  const cards = '<div class="grid cols-3">' +
+    statCard('当前在线用户', (r.online_count || 0) + ' / ' + (r.total_users || users.length) + ' 人', '最近 5 分钟有流量算在线') +
+    statCard('今日活跃', (r.today_active_count || 0) + ' 人', '今天零点后有过流量') +
+    statCard('从未活跃', (r.never_active_count || 0) + ' 人', '建好后还没用过') +
+    '</div>';
+  if (!users.length) {
+    wrap.innerHTML = cards + '<p class="muted small" style="margin-top:12px">还没有订阅用户，先去订阅页建用户。</p>';
+    return;
+  }
+  let filtered = users.filter((u) => matchSubText(onlineStatsSearch, [u.name, u.note, u.plan_name, u.username, u.group_name]));
+  if (onlineStatsFilter === 'online') filtered = filtered.filter((u) => u.online);
+  else if (onlineStatsFilter === 'offline') filtered = filtered.filter((u) => !u.online);
+  if (onlineStatsSort === 'recent') filtered = filtered.slice().sort((a, b) => (b.last_active_at || 0) - (a.last_active_at || 0));
+  else filtered = filtered.slice().sort((a, b) => (b.online ? 1 : 0) - (a.online ? 1 : 0) || (b.last_active_at || 0) - (a.last_active_at || 0));
+  if (!filtered.length) {
+    wrap.innerHTML = cards + '<p class="muted small" style="margin-top:12px">没有匹配的用户，换个关键词或状态筛选试试。</p>';
+    return;
+  }
+  const pg = paginate(filtered, onlineStatsPage);
+  onlineStatsPage = pg.cur;
+  wrap.innerHTML = cards +
+    '<div class="card" style="margin-top:12px"><div class="table-wrap online-table-wrap"><table><thead><tr><th>序号</th><th>名字</th><th>档位</th><th>在线状态</th><th>最近活跃</th></tr></thead><tbody>' +
+    pg.slice.map((u, i) => '<tr><td>' + ((pg.cur - 1) * pg.per + i + 1) + '</td>' +
+      '<td>' + esc(u.name || '') + (u.username ? '<br><span class="small muted">' + esc(u.username) + '</span>' : '') + '</td>' +
+      '<td>' + esc(u.plan_name || '—') + '</td>' +
+      '<td>' + subUserOnlineCell(u, serverNow) + '</td>' +
+      '<td>' + subUserLastActiveCell(u) + '</td></tr>').join('') +
+    '</tbody></table></div>' +
+    pagerHtml(pg.total, pg.cur, pg.totalPages, 'onlinestats') + '</div>';
+  if (pg.totalPages > 1 || pg.total > 10) wirePager(wrap, 'onlinestats', pg.cur, pg.totalPages, (p) => { onlineStatsPage = p; renderOnlineStats(); });
 }
 // 轮换一个订阅用户的链接（不含确认框，确认由调用方做）：旧链接立即失效，
 // 新链接显示在订阅用户卡片里，随时能复制。

@@ -2271,7 +2271,10 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 	}
 	// v1.4.104：在线人数与服务器当前时间随列表一起回（首页卡与
 	// 表格同一口径；server_now 给前端算离线时长）。
-	writeJSON(w, 200, okResp(map[string]any{"users": items, "online_count": onlineCount, "total_users": len(items), "server_now": now.Unix()}))
+	// v1.4.105：在线统计页三卡计数一并回（今日活跃按服务器本地
+	// 时区零点、从未活跃单独数，口径见 onlineStatsCounts）。
+	_, _, todayActive, neverActive := s.onlineStatsCounts(now)
+	writeJSON(w, 200, okResp(map[string]any{"users": items, "online_count": onlineCount, "total_users": len(items), "today_active_count": todayActive, "never_active_count": neverActive, "server_now": now.Unix()}))
 }
 
 // handleSubUsersCreate 新建订阅用户：名字必填（用来认人）；selection 为空

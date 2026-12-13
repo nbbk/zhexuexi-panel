@@ -22,14 +22,14 @@ import (
 )
 
 func TestVersion1442(t *testing.T) {
-	if Version != "1.4.104" {
+	if Version != "1.4.105" {
 		t.Fatalf("Version 应为 1.4.42，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.104" {
+	if strings.TrimSpace(string(vb)) != "1.4.105" {
 		t.Fatalf("VERSION 文件应为 1.4.42，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -173,7 +173,7 @@ func TestAuditTitles1442(t *testing.T) {
 		`centralOnlineBadge(rm)`,
 		`远程面板</span>`,
 		`<h3>本机</h3>`,
-		`<h3>订阅用户（在线 `, // v1.4.104：标题带在线人数
+		`<h3>订阅用户 <button`, // v1.4.105：标题恢复＋在线统计入口
 		`<h3>分组</h3>`,
 		`<h3>独立合并订阅 <span class="badge">共 `,
 	} {

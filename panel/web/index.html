@@ -1303,7 +1303,7 @@
                 <button class="btn secondary sm" id="sub-user-qr" type="button">二维码</button>
               </div>
             </div>
-            <div class="list-toolbar"><input id="sub-user-search" class="list-search" type="search" placeholder="搜索订阅用户：名字、分组、备注、账号…" aria-label="搜索订阅用户"><select id="sub-user-online-filter" aria-label="按在线状态筛选"><option value="all">全部状态</option><option value="online">只看在线</option><option value="offline">只看离线</option></select><select id="sub-user-sort" aria-label="用户排序"><option value="default">默认排序</option><option value="online-first">在线优先</option><option value="recent">最近活跃优先</option></select><button type="button" class="info-btn" data-info="h205" aria-label="在线状态判定说明">!</button></div>
+            <div class="list-toolbar"><input id="sub-user-search" class="list-search" type="search" placeholder="搜索订阅用户：名字、分组、备注、账号…" aria-label="搜索订阅用户"></div>
             <div id="sub-user-list" style="margin-top:12px">加载中…</div>
           </div>
           <div class="sub-panel hidden" role="tabpanel" id="subws-panel-settings" aria-labelledby="subws-tab-settings" hidden>
@@ -1346,6 +1346,12 @@
             </div>
           </div>
         </div>
+      </section>
+      <section class="page" id="page-onlinestats">
+        <div class="page-head"><h1>在线统计</h1></div>
+        <p class="muted">谁正在用、谁多久没用了，在这里看。最近 5 分钟内有流量算在线。 <button type="button" class="info-btn" data-info="h205" aria-label="在线状态判定说明">!</button></p>
+        <div class="list-toolbar"><input id="online-stats-search" class="list-search" type="search" placeholder="搜索用户：名字、档位、账号…" aria-label="搜索用户"><select id="online-stats-filter" aria-label="按在线状态筛选"><option value="all">全部状态</option><option value="online">只看在线</option><option value="offline">只看离线</option></select><select id="online-stats-sort" aria-label="用户排序"><option value="online-first">在线优先</option><option value="recent">最近活跃优先</option></select></div>
+        <div id="online-stats-body" style="margin-top:12px">加载中…</div>
       </section>
       <section class="page" id="page-tutorial">
         <div class="page-head"><h1>教程</h1></div>
@@ -1440,7 +1446,7 @@
             <p><b>看到什么算好：</b>用户行状态是正常、订阅链接复制后能在客户端里导入、节点数与分组勾选对得上；改了分组后等一分钟再拉订阅，节点跟着变。</p>
             <h3>进阶</h3>
             <p><b>令牌异常：</b>订阅用户表与独立合并订阅表里，某一行状态格标红“令牌异常”，意思是这个用户的订阅令牌对不上（令牌的哈希与密文不匹配，最常见是备份恢复时两边混配），那条订阅链接拉不到订阅、客户端会报订阅已失效。修法：点开那行 → 操作菜单 → 「轮换链接」，二次确认后旧链接立即失效、生成一条新链接，弹窗里展示新链接并带复制按钮；把新链接重新发给用户、让他重新导入。轮换只影响这一个人，其他人的链接照常。</p>
-            <p><b>在线状态与离线时长（1.4.104 起）：</b>总览页有「当前在线用户」卡片，点卡跳用户管理；订阅用户表有「在线状态」「最近活跃」两列，工具栏可按在线／离线筛选、按在线优先或最近活跃优先排序。最近 5 分钟内有流量算在线（开着代理没流量 5 分钟后算离线，是「最近活跃」口径）；离线显示时长，从没用过的显示「从未活跃」；节点失联时段也算进离线时长。</p>
+            <p><b>在线状态与离线时长（1.4.104 起，1.4.105 独立成页）：</b>左侧导航「在线统计」页（管理面板与完整面板都有）顶部三张卡：当前在线、今日活跃、从未活跃；下方表看每人在线状态与最近活跃，可按在线／离线筛选、按在线优先或最近活跃优先排序。完整面板总览与管理面板流量看板都有「当前在线用户」卡片，点卡进在线统计页。最近 5 分钟内有流量算在线（开着代理没流量 5 分钟后算离线，是「最近活跃」口径）；离线显示时长，从没用过的显示「从未活跃」；节点失联时段也算进离线时长。</p>
             <p><b>订阅到期自动停用（1.4.91 起）：</b>订阅用户与独立合并订阅到期（到期日当天仍可用、次日失效）后，面板每分钟巡检发现就自动停用这个人：节点 60 秒内拿掉他、新连接被拒，第三方客户端里已导入的节点也连不上（只剩列表、连不上）；已经连上的连接不断，等它自然断开。停用时发 Telegram 提醒并记审计，用户行显示“已停用（已到期）”。续期（编辑里把到期改到未来日期）后自动恢复，不用手动点启用；流量用完又到期的，两样都要续（续流量＋续期）才能恢复。手动点的“恢复”按钮对已到期用户会直接拒绝，请先续期；未到期用户手动恢复照常。</p>
             <p><b>订阅页 → 订阅设置子选项卡：</b>订阅对外域名（填了之后面板里所有订阅链接都改成这个域名，不再显示面板自己的地址）、订阅路径（自定义，防特征）、订阅网关（Cloudflare Worker 反代，见订阅网关一页）。订阅路径改了之后旧订阅链接全部失效、面板重启、须重新登录、客户端须重新导入，改之前先想好。</p>
             <p><b>订阅渲染与协议：</b>Clash 与 sing-box 订阅都含 VLESS／Trojan／VMess／SS／HY2／TUIC／AnyTLS／SOCKS5（Hysteria2／TUIC 不是只有客户端才有，订阅里也有）；订阅内容实时生成、不缓存，拿链接另存为文件看的就是服务端当时出的内容。</p>

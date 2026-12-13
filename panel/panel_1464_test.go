@@ -19,7 +19,7 @@ package main
 // 出横向滚动条、右侧“链接走直连还是中转”表头被卡片右缘截断。只锁短词列
 // （序号／到期徽标／状态徽标／链接模式短标签／操作按钮）nowrap；长内容列
 // （名字／档位／权限组／已用总流量／注册时间）恢复可换行，挤压由它们承担；
-// 表 min-width 1080px（1.4.104 加在线状态/最近活跃两列）、表头 nowrap、粘性首／末列不动。
+// 表 min-width 900px（1.4.105 在线两列移至在线统计页后恢复）、表头 nowrap、粘性首／末列不动。
 // ③公告标题列加 keep-all：CJK 默认按字断行把“开发成功”折成“开发成／功”。
 // 标题 td 加 word-break:keep-all（短标题整词不断，只在空格／标点处断）＋
 // min-width:96px（约 7 字一行），再加 overflow-wrap:break-word 兜底（单个
@@ -42,14 +42,14 @@ import (
 
 // TestVersion1464 版本号与 VERSION 文件都是 1.4.70。
 func TestVersion1464(t *testing.T) {
-	if Version != "1.4.104" {
+	if Version != "1.4.105" {
 		t.Fatalf("Version 应为 1.4.70，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.104" {
+	if strings.TrimSpace(string(vb)) != "1.4.105" {
 		t.Fatalf("VERSION 文件应为 1.4.70，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -105,7 +105,7 @@ func TestInboundButtonRow1464(t *testing.T) {
 }
 
 // TestSubUserTableFits1464 订阅用户表改口径：只锁短词列 nowrap，
-// 1.4.63 的“除 ID 外全部列 nowrap”规则已删；表 min-width 1080px（1.4.104 加在线状态/最近活跃两列）、
+// 1.4.63 的“除 ID 外全部列 nowrap”规则已删；表 min-width 900px（1.4.105 在线两列移至在线统计页后恢复）、
 // 表头 nowrap、粘性首／末列不动；长内容列恢复可换行（规则里不出现）。
 func TestSubUserTableFits1464(t *testing.T) {
 	css, err := os.ReadFile("web/style.css")
@@ -116,7 +116,7 @@ func TestSubUserTableFits1464(t *testing.T) {
 	if strings.Contains(c, ".user-table-wrap td:not(:nth-child(2)){white-space:nowrap}") {
 		t.Fatal("style.css 里 1.4.63 的订阅用户表全列 nowrap 规则应已删掉（它把表撑出卡片）")
 	}
-	if !strings.Contains(c, ".user-table-wrap td:nth-child(1),.user-table-wrap td:nth-child(7),.user-table-wrap td:nth-child(9),.user-table-wrap td:nth-child(10),.user-table-wrap td:nth-child(11),.user-table-wrap td:nth-child(12),.user-table-wrap td:nth-child(13){white-space:nowrap}") {
+	if !strings.Contains(c, ".user-table-wrap td:nth-child(1),.user-table-wrap td:nth-child(7),.user-table-wrap td:nth-child(9),.user-table-wrap td:nth-child(10),.user-table-wrap td:nth-child(11){white-space:nowrap}") {
 		t.Fatal("style.css 里应有订阅用户表短词列 nowrap 规则（序号／到期／状态／链接模式／操作）")
 	}
 	// 光改口径还不够：沙箱 1280px 实测表仍 936px、容器 908px——本表横向
@@ -125,7 +125,7 @@ func TestSubUserTableFits1464(t *testing.T) {
 		t.Fatal("style.css 里应有订阅用户表横向 padding 收紧规则（11px 8px）")
 	}
 	for _, want := range []string{
-		".user-table-wrap table{min-width:1080px}", // v1.4.104 加两列
+		".user-table-wrap table{min-width:980px}", // v1.4.105 列宽治理 980px
 		".user-table-wrap th{white-space:nowrap}",
 		".user-table-wrap th:first-child,.user-table-wrap td:first-child{position:sticky;left:0;",
 		".user-table-wrap th:last-child,.user-table-wrap td:last-child{position:sticky;right:0;",
@@ -243,7 +243,7 @@ func TestTutorialVersion1464(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.104** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.105** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.70")
 	}
 }
