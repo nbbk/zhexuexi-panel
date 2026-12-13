@@ -8986,6 +8986,37 @@ function subUserLastActiveCell(u) {
   if (!u.last_active_at) return '—';
   return esc(fmtDate(new Date(u.last_active_at * 1000).toISOString()));
 }
+// 设备列（v1.4.106）：客户端心跳上报的在线设备汇总，点开看
+// 每台平台/版本/城市/运营商/IP/首末见。无心跳记录显示「—」。
+const DEVICE_PLATFORM_NAMES = { android: '安卓', windows: 'Windows', macos: 'macOS', ios: 'iOS', linux: 'Linux', other: '其它' };
+function devicePlatformName(p) { return DEVICE_PLATFORM_NAMES[p] || p || '其它'; }
+function userDevicesCell(u, serverNow) {
+  const devs = (u.devices || []).filter((d) => serverNow - (d.last_seen || 0) <= 300);
+  if (!devs.length) return '<span class="muted">—</span>';
+  const counts = {};
+  devs.forEach((d) => { const n = devicePlatformName(d.platform); counts[n] = (counts[n] || 0) + 1; });
+  const text = Object.keys(counts).map((n) => n + ' ×' + counts[n]).join(' · ');
+  return '<button class="btn secondary sm" type="button" data-user-devices="' + esc(u.id) + '">' + esc(text) + '</button>';
+}
+function openUserDevices(u, serverNow) {
+  const devs = u.devices || [];
+  const rows = devs.map((d) => {
+    const online = serverNow - (d.last_seen || 0) <= 300;
+    const loc = [d.city, d.isp].filter(Boolean).join(' · ') || '未知';
+    return '<tr><td>' + (online ? '<span class="dot green"></span>' : '<span class="dot grey"></span>') + esc(devicePlatformName(d.platform)) + '</td>' +
+      '<td>' + esc(d.app_version || '—') + '</td>' +
+      '<td>' + esc(loc) + '</td>' +
+      '<td>' + esc(d.last_ip || '—') + '</td>' +
+      '<td>' + esc(fmtDate(new Date((d.last_seen || 0) * 1000).toISOString())) + '</td>' +
+      '<td>' + esc(fmtDate(new Date((d.first_seen || 0) * 1000).toISOString())) + '</td></tr>';
+  }).join('');
+  openModal('<h2>' + esc(u.name || '') + ' 的设备</h2>' +
+    '<div class="table-wrap device-table-wrap"><table><thead><tr><th>平台</th><th>版本</th><th>位置</th><th>IP</th><th>最近活跃</th><th>首次出现</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="6" class="muted">暂无设备记录</td></tr>') +
+    '</tbody></table></div>' +
+    '<p class="muted small">位置按 IP 离线库定位到城市级；只统计自家客户端登录用户的心跳。</p>' +
+    '<div style="margin-top:12px;text-align:right"><button class="btn secondary" type="button" data-modal-close>关闭</button></div>', true);
+}
 function subUserStatusCell(u) {
   const broken = u.token_broken ? '<span class="badge red">令牌异常</span> ' : '';
   if (u.traffic_disabled) return broken + '<span class="badge red">已停用（' + esc(disabledReasonText(u.disabled_reason) || '流量用完') + '）</span>';
@@ -9170,7 +9201,8 @@ function renderOnlineStats() {
     statCard('当前在线用户', (r.online_count || 0) + ' / ' + (r.total_users || users.length) + ' 人', '最近 5 分钟有流量算在线') +
     statCard('今日活跃', (r.today_active_count || 0) + ' 人', '今天零点后有过流量') +
     statCard('从未活跃', (r.never_active_count || 0) + ' 人', '建好后还没用过') +
-    '</div>';
+    '</div>' +
+    '<p class="muted small" style="margin-top:8px">当前在线设备 ' + (r.online_devices || 0) + ' 台（自家客户端心跳，5 分钟内）</p>';
   if (!users.length) {
     wrap.innerHTML = cards + '<p class="muted small" style="margin-top:12px">还没有订阅用户，先去订阅页建用户。</p>';
     return;
@@ -9187,14 +9219,19 @@ function renderOnlineStats() {
   const pg = paginate(filtered, onlineStatsPage);
   onlineStatsPage = pg.cur;
   wrap.innerHTML = cards +
-    '<div class="card" style="margin-top:12px"><div class="table-wrap online-table-wrap"><table><thead><tr><th>序号</th><th>名字</th><th>档位</th><th>在线状态</th><th>最近活跃</th></tr></thead><tbody>' +
+    '<div class="card" style="margin-top:12px"><div class="table-wrap online-table-wrap"><table><thead><tr><th>序号</th><th>名字</th><th>档位</th><th>在线状态</th><th>设备</th><th>最近活跃</th></tr></thead><tbody>' +
     pg.slice.map((u, i) => '<tr><td>' + ((pg.cur - 1) * pg.per + i + 1) + '</td>' +
       '<td>' + esc(u.name || '') + (u.username ? '<br><span class="small muted">' + esc(u.username) + '</span>' : '') + '</td>' +
       '<td>' + esc(u.plan_name || '—') + '</td>' +
       '<td>' + subUserOnlineCell(u, serverNow) + '</td>' +
+      '<td>' + userDevicesCell(u, serverNow) + '</td>' +
       '<td>' + subUserLastActiveCell(u) + '</td></tr>').join('') +
     '</tbody></table></div>' +
     pagerHtml(pg.total, pg.cur, pg.totalPages, 'onlinestats') + '</div>';
+  wrap.querySelectorAll('[data-user-devices]').forEach((btn) => btn.addEventListener('click', () => {
+    const u = users.find((x) => x.id === btn.getAttribute('data-user-devices'));
+    if (u) openUserDevices(u, serverNow);
+  }));
   if (pg.totalPages > 1 || pg.total > 10) wirePager(wrap, 'onlinestats', pg.cur, pg.totalPages, (p) => { onlineStatsPage = p; renderOnlineStats(); });
 }
 // 轮换一个订阅用户的链接（不含确认框，确认由调用方做）：旧链接立即失效，

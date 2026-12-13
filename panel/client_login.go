@@ -426,6 +426,7 @@ func (s *Server) clientSubscriptionLink(r *http.Request, tok string) string {
 func (s *Server) clientLoginMux() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /api/v1/client/login", s.handleClientLogin)
+	mux.HandleFunc("POST /api/v1/client/heartbeat", s.requireClientAuth(s.handleClientHeartbeat))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 404, errResp("没有这个接口"))
 	})

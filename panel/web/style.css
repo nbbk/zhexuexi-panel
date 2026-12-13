@@ -738,6 +738,8 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 /* v1.4.105：在线统计表同口径——列不换行、超宽横滚。 */
 .online-table-wrap table{min-width:640px}
 .online-table-wrap th,.online-table-wrap td{white-space:nowrap}
+.device-table-wrap table{min-width:640px}
+.device-table-wrap th,.device-table-wrap td{white-space:nowrap}
 /* v1.4.44：订阅用户表头不换行（“链接走直连还是中转”等长表头各占两行、看着拥挤）；表在 .table-wrap 里横向滚动，不裁切。 */
 .user-table-wrap th{white-space:nowrap}
 .user-table-wrap th:first-child,.user-table-wrap td:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
