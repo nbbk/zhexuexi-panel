@@ -8986,9 +8986,10 @@ function subUserLastActiveCell(u) {
   if (!u.last_active_at) return '—';
   return esc(fmtDate(new Date(u.last_active_at * 1000).toISOString()));
 }
-// 设备列（v1.4.106）：客户端心跳上报的在线设备汇总，点开看
-// 每台平台/版本/城市/运营商/IP/首末见。无心跳记录显示「—」。
-const DEVICE_PLATFORM_NAMES = { android: '安卓', windows: 'Windows', macos: 'macOS', ios: 'iOS', linux: 'Linux', other: '其它' };
+// 设备列（v1.4.106，v1.4.107 平台细分手机/平板/电视）：客户端
+// 心跳上报的在线设备汇总，点开看每台平台/版本/城市/运营商/IP/
+// 首末见。无心跳记录显示「—」。旧值 android/ios 显示安卓/iOS。
+const DEVICE_PLATFORM_NAMES = { android: '安卓', android_phone: '安卓手机', android_tablet: '安卓平板', android_tv: '安卓电视', windows: 'Windows', macos: 'macOS', ios: 'iOS', ios_phone: 'iPhone', ios_tablet: 'iPad', linux: 'Linux', other: '其它' };
 function devicePlatformName(p) { return DEVICE_PLATFORM_NAMES[p] || p || '其它'; }
 function userDevicesCell(u, serverNow) {
   const devs = (u.devices || []).filter((d) => serverNow - (d.last_seen || 0) <= 300);

@@ -304,6 +304,10 @@ func (st *userDeviceStore) onlineDeviceCount(now time.Time) int {
 
 var validDevicePlatforms = map[string]bool{
 	"android": true, "windows": true, "macos": true, "ios": true, "linux": true,
+	// v1.4.107：细分设备形态（手机/平板/电视），原样存储、面板
+	// 按形态显示；旧值 android/ios 继续接受，不强制迁移。
+	"android_phone": true, "android_tablet": true, "android_tv": true,
+	"ios_phone": true, "ios_tablet": true,
 }
 
 func validDeviceID(id string) bool {
