@@ -60,10 +60,10 @@ func TestInfoNotes1478(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 204 {
-		t.Fatalf("INFO_NOTES 应为 204 条，实际 %d 条", len(seen))
+	if len(seen) != 205 { // v1.4.104 加 h205 在线状态说明
+		t.Fatalf("INFO_NOTES 应为 205 条，实际 %d 条", len(seen))
 	}
-	for i := 1; i <= 204; i++ {
+	for i := 1; i <= 205; i++ {
 		if !seen[i] {
 			t.Errorf("INFO_NOTES 缺 h%d", i)
 		}
@@ -103,8 +103,8 @@ func TestInfoButtonLayout1478(t *testing.T) {
 	nBtn := strings.Count(html, `class="info-btn"`) + strings.Count(js, `class="info-btn"`)
 	// DNS 18 个“怎么获取？”按钮也换成了 info-btn（data-dns-tutorial），另计。
 	nDNS := strings.Count(html, `data-dns-tutorial="`)
-	if nBtn != 210+nDNS {
-		t.Errorf("info-btn 应为 210（“!”：204 条说明＋h194、h201、h203 各共用重复 1 个＋h204 共用重复 3 个）＋%d（DNS）＝%d 个，实际 %d 个", nDNS, 210+nDNS, nBtn)
+	if nBtn != 211+nDNS { // v1.4.104 加 h205 一个按钮
+		t.Errorf("info-btn 应为 211（“!”：205 条说明＋h194、h201、h203 各共用重复 1 个＋h204 共用重复 3 个）＋%d（DNS）＝%d 个，实际 %d 个", nDNS, 211+nDNS, nBtn)
 	}
 	nHidden := strings.Count(html, `<span class="hint" hidden>`) + strings.Count(js, `<span class="hint" hidden>`)
 	if nHidden != 189 {
@@ -113,7 +113,7 @@ func TestInfoButtonLayout1478(t *testing.T) {
 	if !strings.Contains(css, ".ib-help-btn,.info-btn{display:inline-flex;") {
 		t.Error("style.css 里 .info-btn 应与 .ib-help-btn 同款（18px 圆形按钮）")
 	}
-	// 每个 data-info 都有 INFO_NOTES 条目（h201 在编辑弹窗复用，h203 在添加表单与编辑弹窗复用，h204 在入站卡片两行与编辑弹窗两行共用，distinct 共 204 个）。
+	// 每个 data-info 都有 INFO_NOTES 条目（h201 在编辑弹窗复用，h203 在添加表单与编辑弹窗复用，h204 在入站卡片两行与编辑弹窗两行共用，distinct 共 205 个（1.4.104 加 h205））。
 	re := regexp.MustCompile(`data-info="h(\d+)"`)
 	ids := map[int]bool{}
 	for _, src := range []string{html, js} {
@@ -122,10 +122,10 @@ func TestInfoButtonLayout1478(t *testing.T) {
 			ids[n] = true
 		}
 	}
-	if len(ids) != 204 {
-		t.Errorf("data-info 应覆盖 h1–h204 共 204 个，实际 %d 个", len(ids))
+	if len(ids) != 205 {
+		t.Errorf("data-info 应覆盖 h1–h205 共 205 个，实际 %d 个", len(ids))
 	}
-	for i := 1; i <= 204; i++ {
+	for i := 1; i <= 205; i++ {
 		if !ids[i] {
 			t.Errorf("缺 data-info=\"h%d\" 的“!”按钮", i)
 		}

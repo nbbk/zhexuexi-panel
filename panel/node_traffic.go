@@ -224,6 +224,11 @@ func (t *userTrafficStore) addBackendDelta(key string, nodeID int64, tag string,
 	rec.DownPeriod += down
 	rec.DayUp += up
 	rec.DayDown += down
+	// v1.4.104：增量 >0 刷新最近活跃（兜底判定；handler 还按乘
+	// 倍率前的原始增量 markActiveBatch，倍率折算归零也不漏）。
+	if up+down > 0 {
+		rec.LastActiveAt = time.Now().Unix()
+	}
 	// v1.4.84 本期补全：同步累加（用户，入站）本期分桶（与 rec 同口径、
 	// 已乘倍率；翻周期由 rollUserPeriods 清桶，这里只按当前 PeriodID 记）。
 	if tag != "" && t.daily != nil {
@@ -391,6 +396,7 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 	// 窗口去重（落盘）：重复窗口只算一次流量，但健康与最后上报时间照常更新。
 	dup := s.nodeTrafficSeen.checkAndRecord(nodeID, req.WindowStart, req.WindowEnd)
 	acceptedUsers := 0
+	var activeKeys []string
 	ignored := []map[string]any{}
 	if !dup {
 		for _, e := range req.Users {
@@ -408,8 +414,13 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 				down = int64(math.Round(float64(down) * m))
 			}
 			s.userTraffic.addBackendDelta(key, nodeID, e.InboundTag, up, down)
+			// v1.4.104：按乘倍率前的原始增量判活跃（倍率不影响判定）。
+			if e.Up+e.Down > 0 {
+				activeKeys = append(activeKeys, key)
+			}
 			acceptedUsers++
 		}
+		s.userTraffic.markActiveBatch(activeKeys, time.Now())
 	}
 	// 入站总量与健康随节点存（重复窗口也更新：这是新鲜的状态，不是流量）。
 	// 看门狗停手告警动作只收集、锁外再发（见下）。

@@ -611,6 +611,11 @@ func (t *userTrafficStore) addAgentDelta(key string, up, down int64, periodID in
 	rec.DownPeriod += down
 	rec.DayUp += up
 	rec.DayDown += down
+	// v1.4.104：增量 >0 刷新最近活跃（generic 节点总量不记；
+	// handler 还按原始增量 markActiveBatch 兜倍率折算归零）。
+	if up+down > 0 && key != nodeAgentGenericUserID {
+		rec.LastActiveAt = time.Now().Unix()
+	}
 	t.saveLocked()
 }
 
@@ -633,6 +638,7 @@ func (s *Server) handleNodePush(w http.ResponseWriter, r *http.Request) {
 	agentVersion := strings.TrimSpace(req.AgentVersion)
 
 	accepted, duplicates := 0, 0
+	var activeKeys []string
 	var rejected []map[string]any
 	for _, e := range req.Entries {
 		userID := strings.TrimSpace(e.UserID)
@@ -676,8 +682,13 @@ func (s *Server) handleNodePush(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		s.userTraffic.addAgentDelta(key, up, down, e.PeriodID)
+		// v1.4.104：按乘倍率前的原始增量判活跃。
+		if e.UpBytes+e.DownBytes > 0 {
+			activeKeys = append(activeKeys, key)
+		}
 		accepted++
 	}
+	s.userTraffic.markActiveBatch(activeKeys, time.Now())
 
 	// 落地 agent 状态：有 node_id 就更新（空 entries 的心跳也更新）。
 	if nodeID != "" {

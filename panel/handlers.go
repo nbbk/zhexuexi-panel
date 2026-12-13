@@ -482,12 +482,16 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 // ---------- 总览与体检 ----------
 
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
+	// v1.4.104：在线用户数随总览一起回（首页统计卡；口径见
+	// user_online.go，与用户列表 online_count 同一份判定）。
+	onlineUsers, totalUsers := s.onlineUserCounts(time.Now())
 	rc, _, err := s.readRelayConf()
 	if err != nil {
 		writeJSON(w, 200, okResp(map[string]any{
 			"realm":   map[string]any{"running": realmRunning(), "version": realmVersion(), "uptime_seconds": realmUptimeSeconds(), "bbr": bbrEnabled()},
 			"share80": false, "share443": false, "panel_version": Version, "relay_addr": "",
 			"machine_ip": machineIP(), "landings": []any{}, "note": "relay.conf 不存在：中转还没装好",
+			"online_users": onlineUsers, "total_users": totalUsers,
 		}))
 		return
 	}
@@ -609,6 +613,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, 200, okResp(map[string]any{
 		"realm":   map[string]any{"running": realmRunning(), "version": realmVersion(), "uptime_seconds": realmUptimeSeconds(), "bbr": bbrEnabled()},
 		"share80": rc.Share80, "share443": rc.Share443, "panel_version": Version, "relay_addr": rc.RelayAddr, "machine_ip": machineIP(), "landings": landings,
+		"online_users": onlineUsers, "total_users": totalUsers,
 	}))
 }
 

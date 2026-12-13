@@ -622,6 +622,9 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 
 /* ---- v1.3.20：列表工具条 / 搜索框 ---- */
 .list-toolbar{display:flex; gap:8px; margin:10px 0}
+/* v1.4.104：工具条里的筛选/排序下拉按内容宽，不挤搜索框 */
+.list-toolbar select{width:auto; padding:9px 10px; flex:0 0 auto}
+.list-toolbar .info-btn{align-self:center; flex:0 0 auto}
 /* ---- v1.4.12：节点列表工具条（搜索＋每页条数）与紧凑卡片列表 ---- */
 /* 每页条数下拉框跟搜索框同一行：label 不占整行、select 宽度按内容。 */
 .nodes-toolbar label{margin:0; display:inline-flex; align-items:center; gap:6px; font-weight:400; font-size:14px; color:var(--muted)}
@@ -726,7 +729,8 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 /* v1.4.35（P2-9）：流量图悬停数值条（跟鼠标走的 HTML 悬浮条） */
 .chart-tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;font-size:13px;box-shadow:var(--shadow);white-space:nowrap;z-index:2}
 /* v1.4.35（P2-8）：用户表窄屏横向滚动时固定首列（序号）与末列（操作） */
-.user-table-wrap table{min-width:900px}
+/* v1.4.104：加在线状态＋最近活跃两列，表最小宽跟着放宽 */
+.user-table-wrap table{min-width:1080px}
 /* v1.4.44：订阅用户表头不换行（“链接走直连还是中转”等长表头各占两行、看着拥挤）；表在 .table-wrap 里横向滚动，不裁切。 */
 .user-table-wrap th{white-space:nowrap}
 .user-table-wrap th:first-child,.user-table-wrap td:first-child{position:sticky;left:0;background:var(--surface);z-index:1}
@@ -764,7 +768,7 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
    摘要与流量两列承担）。独立合并订阅 9 列现口径：只留勾选摘要（第 4 列）
    与流量（第 7 列）可换行。 */
 .user-table-wrap th,.user-table-wrap td{padding:11px 8px}
-.user-table-wrap td:nth-child(1),.user-table-wrap td:nth-child(7),.user-table-wrap td:nth-child(9),.user-table-wrap td:nth-child(10),.user-table-wrap td:nth-child(11){white-space:nowrap}
+.user-table-wrap td:nth-child(1),.user-table-wrap td:nth-child(7),.user-table-wrap td:nth-child(9),.user-table-wrap td:nth-child(10),.user-table-wrap td:nth-child(11),.user-table-wrap td:nth-child(12),.user-table-wrap td:nth-child(13){white-space:nowrap}
 .user-table-wrap td .btn{white-space:nowrap}
 .indmerged-table-wrap th,.indmerged-table-wrap td{padding:11px 6px}
 .indmerged-table-wrap table{min-width:900px}
@@ -938,6 +942,9 @@ table.stats-table td .bar i{display:block;height:100%;background:var(--accent);b
   /* 订阅用户表：手机上取消首／末列固定定位（固定列盖住滚动中的列、到期单元格被
      白底盖掉一半），整表随卡片横滑。 */
   .user-table-wrap th:first-child, .user-table-wrap td:first-child, .user-table-wrap th:last-child, .user-table-wrap td:last-child{position:static}
+  /* v1.4.104：手机上最近活跃列藏起来（在线状态列已带离线时长），
+     表少一列、横滑短一截。 */
+  .user-table-wrap .col-last-active{display:none}
   /* 节点统计／集中管理统计表：1.4.69 的 table.stats-table{min-width:0} 让表硬挤进
      屏幕、全表断字换行。手机上表走卡片内横滑（app.js 里三处 stats-table 外包一层
      .stats-table-wrap；这层 div 在桌面上无任何样式、零变化）。 */

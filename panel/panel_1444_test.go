@@ -17,14 +17,14 @@ import (
 )
 
 func TestVersion1444(t *testing.T) {
-	if Version != "1.4.103" {
+	if Version != "1.4.104" {
 		t.Fatalf("Version 应为 1.4.50，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.103" {
+	if strings.TrimSpace(string(vb)) != "1.4.104" {
 		t.Fatalf("VERSION 文件应为 1.4.50，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
@@ -157,8 +157,9 @@ func TestUserTableHeaders1444(t *testing.T) {
 	if !strings.Contains(css, `.user-table-wrap th{white-space:nowrap}`) {
 		t.Fatalf("style.css 缺订阅用户表头 nowrap 规则")
 	}
-	if !strings.Contains(css, `.user-table-wrap table{min-width:900px}`) {
-		t.Fatalf("用户表横向滚动的 min-width 不应动")
+	// v1.4.104：加在线状态/最近活跃两列，min-width 放宽到 1080px。
+	if !strings.Contains(css, `.user-table-wrap table{min-width:1080px}`) {
+		t.Fatalf("用户表横向滚动的 min-width 应为 1080px（1.4.104 加两列）")
 	}
 	aj, err := os.ReadFile("web/app.js")
 	if err != nil {

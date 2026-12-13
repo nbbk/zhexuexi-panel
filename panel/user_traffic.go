@@ -186,6 +186,10 @@ type userTrafficRec struct {
 	DayKey  string `json:"day_key"`
 	DayUp   int64  `json:"day_up"`
 	DayDown int64  `json:"day_down"`
+	// v1.4.104：最近活跃时间（unix 秒，0 = 从未活跃）。流量增量
+	// >0 时刷新到面板接收时刻，在线判定与离线时长都用它
+	// （见 user_online.go）。老文件缺字段默认 0，向后兼容。
+	LastActiveAt int64 `json:"last_active_at,omitempty"`
 	// 采样基数（不导出到 API，存文件里用于增量计算）
 	LastCounters map[string][2]int64 `json:"last_counters"`
 }
@@ -312,7 +316,7 @@ func (t *userTrafficStore) addDeltaScaled(key string, counters map[string][2]int
 	if rec.LastCounters == nil {
 		rec.LastCounters = map[string][2]int64{}
 	}
-	var upDelta, downDelta int64
+	var upDelta, downDelta, rawDelta int64
 	for k, cur := range counters {
 		prev, seen := rec.LastCounters[k]
 		if !seen {
@@ -324,12 +328,22 @@ func (t *userTrafficStore) addDeltaScaled(key string, counters map[string][2]int
 			prev = [2]int64{0, 0}
 		}
 		m := normalizeTrafficMultiplier(mult[k])
+		rawDelta += deltaCounter(prev[0], cur[0]) + deltaCounter(prev[1], cur[1])
 		upDelta += int64(math.Round(float64(deltaCounter(prev[0], cur[0])) * m))
 		downDelta += int64(math.Round(float64(deltaCounter(prev[1], cur[1])) * m))
 		rec.LastCounters[k] = cur
 	}
 	if upDelta == 0 && downDelta == 0 {
+		// 倍率折算后归零但原始增量 >0（倍率很小、增量几个字节）：
+		// 用量不记，活跃照样刷新（v1.4.104，倍率不影响判定）。
+		if rawDelta > 0 {
+			rec.LastActiveAt = time.Now().Unix()
+			t.saveLocked()
+		}
 		return
+	}
+	if rawDelta > 0 {
+		rec.LastActiveAt = time.Now().Unix()
 	}
 	rec.UpTotal += upDelta
 	rec.DownTotal += downDelta

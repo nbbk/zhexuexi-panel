@@ -2236,7 +2236,15 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 		// 状态格标“令牌异常”；没链接/老记录/解不开时 false，不打扰。
 		// 判定与 checkSubTokenPairs 共用 tokenPairBroken。
 		TokenBroken bool `json:"token_broken,omitempty"`
+		// 在线状态（v1.4.104）：LastActiveAt 是最近活跃时间（unix
+		// 秒，0 = 从未活跃）；Online 是按 5 分钟窗口判的在线
+		// （口径见 user_online.go）。前端离线时长用 server_now
+		// 减 LastActiveAt 算，不吃浏览器时钟偏差。
+		LastActiveAt int64 `json:"last_active_at"`
+		Online       bool  `json:"online"`
 	}
+	now := time.Now()
+	onlineCount := 0
 	items := []item{}
 	for _, u := range s.cfg.SubUsers {
 		kind := "single"
@@ -2254,9 +2262,16 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 		if u.TrafficLimitBytes > 0 {
 			limitWarn = s.userLimitVersionWarn(s.effectiveSelectionForSubUser(&u))
 		}
-		items = append(items, item{ID: u.ID, Name: u.Name, Note: u.Note, CreatedAt: u.CreatedAt, Kind: kind, Summary: summary, HasLink: u.TokenEnc != "", Mode: u.Mode, Selection: u.Selection, ExpiresAt: u.ExpiresAt, LimitMB: u.TrafficLimitBytes / 1024 / 1024, LimitMode: u.TrafficLimitMode, ResetMode: u.ResetMode, ResetDay: u.ResetDay, NextResetAt: u.NextResetAt, Used: used, HasUsed: hasUsed, Disabled: u.Disabled, DisabledReason: u.DisabledReason, ForwardCount: len(s.userForwardsFor(userSubKey("subuser", u.ID))), TrafficWarn: s.userTrafficWarnFor(userSubKey("subuser", u.ID), s.effectiveSelectionForSubUser(&u)), LimitWarn: limitWarn, GroupID: u.GroupID, GroupName: s.groupNameOf(u.GroupID), PlanID: u.PlanID, PlanName: s.planNameOf(u.PlanID), Username: u.Username, HasLogin: u.PasswordHash != "", BackendScope: u.BackendScope, BackendTargets: u.BackendTargets, LinkMode: u.LinkMode, TokenBroken: s.tokenPairBroken(u.TokenHash, u.TokenEnc)})
+		lastActive := s.userTraffic.lastActiveOf(userSubKey("subuser", u.ID))
+		online := userOnlineAt(lastActive, now)
+		if online {
+			onlineCount++
+		}
+		items = append(items, item{ID: u.ID, Name: u.Name, Note: u.Note, CreatedAt: u.CreatedAt, Kind: kind, Summary: summary, HasLink: u.TokenEnc != "", Mode: u.Mode, Selection: u.Selection, ExpiresAt: u.ExpiresAt, LimitMB: u.TrafficLimitBytes / 1024 / 1024, LimitMode: u.TrafficLimitMode, ResetMode: u.ResetMode, ResetDay: u.ResetDay, NextResetAt: u.NextResetAt, Used: used, HasUsed: hasUsed, Disabled: u.Disabled, DisabledReason: u.DisabledReason, ForwardCount: len(s.userForwardsFor(userSubKey("subuser", u.ID))), TrafficWarn: s.userTrafficWarnFor(userSubKey("subuser", u.ID), s.effectiveSelectionForSubUser(&u)), LimitWarn: limitWarn, GroupID: u.GroupID, GroupName: s.groupNameOf(u.GroupID), PlanID: u.PlanID, PlanName: s.planNameOf(u.PlanID), Username: u.Username, HasLogin: u.PasswordHash != "", BackendScope: u.BackendScope, BackendTargets: u.BackendTargets, LinkMode: u.LinkMode, TokenBroken: s.tokenPairBroken(u.TokenHash, u.TokenEnc), LastActiveAt: lastActive, Online: online})
 	}
-	writeJSON(w, 200, okResp(map[string]any{"users": items}))
+	// v1.4.104：在线人数与服务器当前时间随列表一起回（首页卡与
+	// 表格同一口径；server_now 给前端算离线时长）。
+	writeJSON(w, 200, okResp(map[string]any{"users": items, "online_count": onlineCount, "total_users": len(items), "server_now": now.Unix()}))
 }
 
 // handleSubUsersCreate 新建订阅用户：名字必填（用来认人）；selection 为空
