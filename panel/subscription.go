@@ -2252,6 +2252,9 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 		Connections []userConnRec `json:"connections"`
 	}
 	now := time.Now()
+	// v1.4.109：存量记录自愈（城市/运营商按修正后口径重查、
+	// 节点侧经中转按当前中转 IP 集合重判），展示前做。
+	s.healStoredLocations()
 	onlineCount := 0
 	items := []item{}
 	for _, u := range s.cfg.SubUsers {
@@ -2281,7 +2284,9 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 		}
 		connections := []userConnRec{}
 		if s.conns != nil {
-			connections = s.conns.connsOf(userSubKey("subuser", u.ID), now)
+			// 合并展示口径：有近期中转采集记录时隐藏节点侧
+			// 经中转记录（见 mergedConnsOf）。
+			connections = s.conns.mergedConnsOf(userSubKey("subuser", u.ID), now)
 		}
 		items = append(items, item{ID: u.ID, Name: u.Name, Note: u.Note, CreatedAt: u.CreatedAt, Kind: kind, Summary: summary, HasLink: u.TokenEnc != "", Mode: u.Mode, Selection: u.Selection, ExpiresAt: u.ExpiresAt, LimitMB: u.TrafficLimitBytes / 1024 / 1024, LimitMode: u.TrafficLimitMode, ResetMode: u.ResetMode, ResetDay: u.ResetDay, NextResetAt: u.NextResetAt, Used: used, HasUsed: hasUsed, Disabled: u.Disabled, DisabledReason: u.DisabledReason, ForwardCount: len(s.userForwardsFor(userSubKey("subuser", u.ID))), TrafficWarn: s.userTrafficWarnFor(userSubKey("subuser", u.ID), s.effectiveSelectionForSubUser(&u)), LimitWarn: limitWarn, GroupID: u.GroupID, GroupName: s.groupNameOf(u.GroupID), PlanID: u.PlanID, PlanName: s.planNameOf(u.PlanID), Username: u.Username, HasLogin: u.PasswordHash != "", BackendScope: u.BackendScope, BackendTargets: u.BackendTargets, LinkMode: u.LinkMode, TokenBroken: s.tokenPairBroken(u.TokenHash, u.TokenEnc), LastActiveAt: lastActive, Online: online, Devices: devices, Connections: connections})
 	}
@@ -2298,7 +2303,7 @@ func (s *Server) handleSubUsersList(w http.ResponseWriter, r *http.Request) {
 	if s.conns != nil {
 		onlineConnections = s.conns.onlineConnCount(now)
 	}
-	writeJSON(w, 200, okResp(map[string]any{"users": items, "online_count": onlineCount, "total_users": len(items), "today_active_count": todayActive, "never_active_count": neverActive, "online_devices": onlineDevices, "online_connections": onlineConnections, "server_now": now.Unix()}))
+	writeJSON(w, 200, okResp(map[string]any{"users": items, "online_count": onlineCount, "total_users": len(items), "today_active_count": todayActive, "never_active_count": neverActive, "online_devices": onlineDevices, "online_connections": onlineConnections, "relay_unattributed": s.relayUnattributedList(now), "server_now": now.Unix()}))
 }
 
 // handleSubUsersCreate 新建订阅用户：名字必填（用来认人）；selection 为空

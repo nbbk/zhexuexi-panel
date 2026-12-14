@@ -51,7 +51,13 @@ const (
 // createdAt/startIndexPtr/endIndexPtr…），其后向量索引
 // 256×256×8 字节（每项 sPtr/ePtr 两个小端 u32），段索引每条
 // 14 字节（startIP/endIP 小端 u32、dataLen u16、dataPtr u32），
-// 数据区是 "国家|区域|省份|城市|ISP" 字符串，未知字段为 0。
+// 数据区是区域字符串，未知字段为 0。实测内置库（v1.4.109
+// 核实）的字段顺序是 "国家|省份|城市|ISP|国家代码"（如
+// "中国|广东省|广州市|电信|CN"、"United States|California|
+// Mountain View|Google LLC|US"），不是旧注释写的
+// "国家|区域|省份|城市|ISP"——按旧顺序取会把 ISP 当城市、
+// 国家代码当运营商（真机实测 city="移动"、isp="CN"）。
+// parseIPRegion 两种格式都认，见其注释。
 
 type ip2RegionDB struct {
 	data []byte
@@ -142,17 +148,41 @@ func (s *Server) ipLocation(ipStr string) (city, isp string) {
 	if region == "" {
 		return "未知", ""
 	}
+	return parseIPRegion(region)
+}
+
+// parseIPRegion 把 ip2region 区域串解析成（城市，运营商）。
+// 两种字段顺序都认（v1.4.109）：
+//   - 内置库实测格式 "国家|省份|城市|ISP|国家代码"（末段是
+//     两位大写国家代码，如 CN/US）：城市取第 3 段、运营商
+//     取第 4 段。管理员自备的外部库若是同一格式同样适用。
+//   - 旧式 "国家|区域|省份|城市|ISP"（末段不是国家代码）：
+//     城市取第 4 段、运营商取第 5 段。
+//
+// 城市为 0/空时退省份，再退国家；城市尾缀「市」去掉显示
+// （广州市→广州）。解析不出城市回「未知」。
+func parseIPRegion(region string) (city, isp string) {
 	parts := strings.Split(region, "|")
 	get := func(i int) string {
-		if i < len(parts) && parts[i] != "0" {
-			return parts[i]
+		if i >= 0 && i < len(parts) {
+			if v := strings.TrimSpace(parts[i]); v != "0" {
+				return v
+			}
 		}
 		return ""
 	}
-	// 国家|区域|省份|城市|ISP：城市优先，退省份，再退国家。
-	city = get(3)
+	var province string
+	if len(parts) == 5 && isCountryCode(get(4)) {
+		province, city, isp = get(1), get(2), get(3)
+	} else if len(parts) >= 5 {
+		province, city, isp = get(2), get(3), get(4)
+	} else if len(parts) == 4 {
+		province, city, isp = get(1), get(2), get(3)
+	} else {
+		city = get(len(parts) - 1)
+	}
 	if city == "" {
-		city = get(2)
+		city = province
 	}
 	if city == "" {
 		city = get(0)
@@ -160,7 +190,15 @@ func (s *Server) ipLocation(ipStr string) (city, isp string) {
 	if city == "" {
 		city = "未知"
 	}
-	return city, get(4)
+	if r := []rune(city); len(r) > 2 && r[len(r)-1] == '市' {
+		city = string(r[:len(r)-1])
+	}
+	return city, isp
+}
+
+// isCountryCode 末段是不是两位大写字母国家代码（CN/US/AU…）。
+func isCountryCode(v string) bool {
+	return len(v) == 2 && v[0] >= 'A' && v[0] <= 'Z' && v[1] >= 'A' && v[1] <= 'Z'
 }
 
 // ---------- 设备存储 ----------
@@ -282,6 +320,32 @@ func (st *userDeviceStore) devicesOf(userID string, now time.Time) []userDeviceR
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].LastSeen > out[j].LastSeen })
 	return out
+}
+
+// recomputeLocations 按当前解析口径重算全部设备记录的
+// 城市/运营商（v1.4.109 存量自愈：旧版字段错位存下的
+// city/isp 在展示前重查修正，不让错位数据一直挂着）。
+// 有变化才落盘，返回改了几条。
+func (st *userDeviceStore) recomputeLocations(locate func(ip string) (string, string)) int {
+	st.mu.Lock()
+	defer st.mu.Unlock()
+	changed := 0
+	for _, devs := range st.data {
+		for _, d := range devs {
+			if d == nil || d.LastIP == "" {
+				continue
+			}
+			city, isp := locate(d.LastIP)
+			if d.City != city || d.ISP != isp {
+				d.City, d.ISP = city, isp
+				changed++
+			}
+		}
+	}
+	if changed > 0 {
+		st.saveLocked()
+	}
+	return changed
 }
 
 // onlineDeviceCount 全部用户当前在线设备数（5 分钟窗口，与

@@ -20,6 +20,7 @@ func (s *Server) startBackground() {
 	go s.centralLoop()
 	go s.centralUserTrafficLoop() // 按订阅限流聚合（v1.3.25，每 60 秒）
 	go s.gatewayCheckLoop()       // 订阅网关定时自检＋后端节点 TLS 探活（v1.4.74，⑤④：15 分钟一轮）
+	go s.relayConnLoop()          // 中转入口连接来源采集（v1.4.109，60 秒只读连接表，无中转路由/按人转发时空转）
 }
 
 // 流量采样每 60 秒；先采样再执法：enforceTrafficLimits 末尾调

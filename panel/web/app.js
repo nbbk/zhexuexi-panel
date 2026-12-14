@@ -707,16 +707,9 @@ async function loadOverview() {
       statCard('realm 状态', r.running ? '<span class="dot green"></span>运行中' : '<span class="dot red"></span>未运行', '版本 ' + esc(r.version || '—')) +
       statCard('已运行时间', fmtDur(r.uptime_seconds || 0), 'BBR：' + (r.bbr ? '已开启' : '未开启')) +
       statCard('落地数量', String(landingsCache.length) + ' 个', '分流：80 ' + (s.share80 ? '分流中' : '直通') + ' / 443 ' + (s.share443 ? '分流中' : '直通')) +
-      // v1.4.104：在线用户卡（口径见在线统计页感叹号），点卡跳
-      // 在线统计页（v1.4.105 起独立成页）。
-      '<div class="card" id="overview-online-users" role="button" tabindex="0" title="去在线统计看谁在线" style="cursor:pointer"><div class="stat-label">当前在线用户</div><div class="stat-num" style="font-size:22px">' + (s.online_users || 0) + ' / ' + (s.total_users || 0) + ' 人</div><div class="small">最近 5 分钟有流量算在线，点卡看名单</div></div>' +
+      // v1.4.109：总览「当前在线用户」卡撤除，在线信息只在
+      // 在线统计页看，不做重复功能。
       statCard('面板版本', esc(s.panel_version || '—'), '端口默认 11111，可在设置里改');
-    const onlineCard = $('#overview-online-users');
-    if (onlineCard) {
-      const goStats = () => goto('onlinestats');
-      onlineCard.addEventListener('click', goStats);
-      onlineCard.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goStats(); } });
-    }
     renderLandingCards();
     // v1.3.20：落地列表搜索（输入即过滤，回到第 1 页）。
     wireListSearch('#landing-search', (q) => { landingSearch = q; overviewPage = 1; renderLandingCards(); });
@@ -3797,7 +3790,7 @@ const INFO_NOTES = {
   "h203": {"title": "出口 IP 版本", "body": "只在走上游的入站上出现。自动＝按能力走：节点与上游都有 IPv6 才走 IPv6（经上游），缺一个就只走 IPv4，绝不回落直连；只用 IPv4＝强制走 IPv4；只用 IPv6＝强制走 IPv6（节点与上游都有 IPv6 才能选，否则置灰并写明原因）。失败就宁可不通，也不回落到直连。", "tut": "nodes"},
   "h204": {"title": "C 链接（上游孪生）", "body": "C 链接＝走上游 SOCKS5 出口的订阅链接（A 是直连，B 是中转）。入站设了上游后，面板另建一条孪生入站（名字带 -C），出 C 链接；原入站回到直连，只出 A 链接。孪生与原入站协议、SNI、证书一致，只端口不同；出口档位孪生自己带，默认自动。原入站上改上游，保存时同步到孪生；撤掉上游，孪生跟着删，C 链接随之消失。孪生上能改的是出口档位与启用状态。", "tut": "nodes"},
   "h205": {"title": "在线状态怎么判", "body": "节点每 60 秒上报一次每人流量；最近 5 分钟内有流量的人算在线。开着代理但完全没流量的，5 分钟后算离线，所以这里是“最近活跃”口径，不是严格的连接在线。离线时长＝现在减最近活跃时间；节点失联那段时间没有上报，活跃时间不刷新，离线时长会把失联时段也算进去。直连、中转、上游链接的流量都算，不区分。", "tut": "subscription"},
-  "h206": {"title": "第三方连接怎么算", "body": "第三方客户端不报心跳，这里看的是节点上报的连接来源 IP：谁的连接从哪个 IP、哪个城市连进来。连接来源不是设备数——同 WiFi 多台设备共用一个 IP，切网络一台设备会有多个 IP，只作参考。经中转的连接来源是中转机 IP，标“经中转”不查城市。自家客户端的设备平台在上面“自家客户端设备”区，两边分开统计、不混算。", "tut": "subscription"},
+  "h206": {"title": "第三方连接怎么算", "body": "第三方客户端不报心跳，这里看的是连接来源 IP：谁的连接从哪个 IP、哪个城市连进来。连接来源不是设备数——同 WiFi 多台设备共用一个 IP，切网络一台设备会有多个 IP，只作参考。经中转的连接由中转机采集真实来源 IP 查城市，位置后标“（经中转）”；多人同时经同一中转路由、无法归属到人时，来源列在下方“中转入口来源（未归属）”里；采集未覆盖时退回标“经中转”。自家客户端的设备平台在上面“自家客户端设备”区，两边分开统计、不混算。", "tut": "subscription"},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];
@@ -7135,10 +7128,9 @@ function renderTrafficDash() {
   const users = dashSortRows(d.users || [], dashRange, 'user');
   const nodes = dashSortRows(d.nodes || [], dashRange, 'node');
   const inbounds = dashSortRows(d.inbounds || [], dashRange, 'inbound');
-  // v1.4.105：管理面板总览（流量看板）在线用户卡，与完整面板
-  // 总览卡同一口径，点卡跳在线统计页。
-  const onlineHtml = '<div class="grid cols-4" style="margin-top:12px"><div class="card" id="dash-online-users" role="button" tabindex="0" title="去在线统计看谁在线" style="cursor:pointer"><div class="stat-label">当前在线用户</div><div class="stat-num" style="font-size:22px">' + (st.online_users || 0) + ' / ' + (st.total_users || 0) + ' 人</div><div class="small">最近 5 分钟有流量算在线，点卡看名单</div></div></div>';
-  let h = statusHtml + onlineHtml + rangeHtml + cardsHtml + chartHtml;
+  // v1.4.109：流量看板「当前在线用户」卡撤除，在线信息只在
+  // 在线统计页看。
+  let h = statusHtml + rangeHtml + cardsHtml + chartHtml;
   h += '<div class="card" style="margin-top:12px"><div class="card-title">按用户 <button type="button" class="info-btn" data-info="h194" aria-label="查看说明">!</button></div>' +
     '<div class="table-wrap"><table><thead><tr><th>#</th><th>用户</th><th>档位</th><th>上行</th><th>下行</th><th>合计</th><th class="dash-share">占比</th></tr></thead><tbody>';
   const uPage = paginate(users, dashUserPage, subTreeStoredPageSize());
@@ -7227,11 +7219,6 @@ function renderTrafficDash() {
     renderTrafficDash();
   });
   onIn(wrap, '[data-dash-goto-settings]', 'click', () => goto('settings'));
-  const dashOnline = wrap.querySelector('#dash-online-users');
-  if (dashOnline) {
-    dashOnline.addEventListener('click', () => goto('onlinestats'));
-    dashOnline.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); goto('onlinestats'); } });
-  }
   wirePager(wrap, 'dashuser', uPage.cur, uPage.totalPages, (p) => { dashUserPage = p; renderTrafficDash(); });
   wirePager(wrap, 'dashnode', nPage.cur, nPage.totalPages, (p) => { dashNodePage = p; renderTrafficDash(); });
   wirePager(wrap, 'dashinbound', bPage.cur, bPage.totalPages, (p) => { dashInboundPage = p; renderTrafficDash(); });
@@ -8995,10 +8982,16 @@ function devicePlatformName(p) { return DEVICE_PLATFORM_NAMES[p] || p || '其它
 function userDevicesCell(u, serverNow) {
   const devs = (u.devices || []).filter((d) => serverNow - (d.last_seen || 0) <= 300);
   if (!devs.length) return '<span class="muted">—</span>';
+  // v1.4.109：汇总直接带城市（如「安卓手机 · 广州 ×1」），
+  // 不同平台/城市分别列；城市未知只显平台，不显「未知」占位。
   const counts = {};
-  devs.forEach((d) => { const n = devicePlatformName(d.platform); counts[n] = (counts[n] || 0) + 1; });
+  devs.forEach((d) => {
+    const city = (d.city && d.city !== '未知') ? d.city : '';
+    const n = devicePlatformName(d.platform) + (city ? ' · ' + city : '');
+    counts[n] = (counts[n] || 0) + 1;
+  });
   const text = Object.keys(counts).map((n) => n + ' ×' + counts[n]).join(' · ');
-  return '<button class="btn secondary sm" type="button" data-user-devices="' + esc(u.id) + '">' + esc(text) + '</button>';
+  return '<button class="btn secondary sm" type="button" style="white-space:nowrap" data-user-devices="' + esc(u.id) + '">' + esc(text) + '</button>';
 }
 function openUserDevices(u, serverNow) {
   const devs = u.devices || [];
@@ -9019,11 +9012,21 @@ function openUserDevices(u, serverNow) {
     '<p class="muted small">位置按 IP 离线库定位到城市级；只统计自家客户端登录用户的心跳。</p>' +
     '<div style="margin-top:12px;text-align:right"><button class="btn secondary" type="button" data-modal-close>关闭</button></div>', true);
 }
-// v1.4.108：第三方连接来源格（节点上报，5 分钟内算在线来源）。
+// v1.4.108：第三方连接来源格（5 分钟内算在线来源）。
+// v1.4.109：汇总直接带城市（如「广州 ×1 · 经中转 ×1」）：
+// 直连/中转采集到的显城市，无城市的经中转显「经中转」，
+// 城市未知且非经中转显「未知来源」；同城市合并计数。
+// 仍可点开弹窗看详情。
 function userConnectionsCell(u, serverNow) {
   const conns = (u.connections || []).filter((c) => serverNow - (c.last_seen || 0) <= 300);
   if (!conns.length) return '<span class="muted">—</span>';
-  return '<button class="btn secondary sm" type="button" data-user-connections="' + esc(u.id) + '">' + conns.length + ' 个来源</button>';
+  const counts = {};
+  conns.forEach((c) => {
+    const label = (c.city && c.city !== '未知') ? c.city : (c.via_relay ? '经中转' : '未知来源');
+    counts[label] = (counts[label] || 0) + 1;
+  });
+  const text = Object.keys(counts).map((n) => n + ' ×' + counts[n]).join(' · ');
+  return '<button class="btn secondary sm" type="button" style="white-space:nowrap" data-user-connections="' + esc(u.id) + '">' + esc(text) + '</button>';
 }
 function userConnectionsLastCell(u) {
   const conns = u.connections || [];
@@ -9031,11 +9034,25 @@ function userConnectionsLastCell(u) {
   const last = Math.max.apply(null, conns.map((c) => c.last_seen || 0));
   return esc(fmtDate(new Date(last * 1000).toISOString()));
 }
+// v1.4.109：未归属中转入口来源小列表（多人同时经同一路由、
+// 无法归属到人时展示真实来源；无数据不显示）。
+function relayUnattributedHtml(list) {
+  const items = list || [];
+  if (!items.length) return '';
+  const rows = items.map((c) => {
+    const cityText = (c.city && c.city !== '未知') ? [c.city, c.isp].filter(Boolean).join(' · ') : '未知';
+    return '<div class="small" style="margin-top:4px">' + esc(c.ip || '—') + ' · ' + esc(cityText) + ' · ' + esc(c.proto || '—') + ' · 端口 ' + esc(String(c.listen_port || '—')) + ' · ' + esc(fmtDate(new Date((c.last_seen || 0) * 1000).toISOString())) + '</div>';
+  }).join('');
+  return '<div style="margin-top:10px"><div class="small muted">中转入口来源（多人同时经中转，未归属到人）：</div>' + rows + '</div>';
+}
 function openUserConnections(u, serverNow) {
   const conns = u.connections || [];
   const rows = conns.map((c) => {
     const online = serverNow - (c.last_seen || 0) <= 300;
-    const loc = c.via_relay ? '经中转' : ([c.city, c.isp].filter(Boolean).join(' · ') || '未知');
+    // v1.4.109：中转采集记录带真实城市，显示「城市·运营商（经中转）」；
+    // 无城市的经中转记录（采集未覆盖）退回只标「经中转」。
+    const cityText = (c.city && c.city !== '未知') ? [c.city, c.isp].filter(Boolean).join(' · ') : '';
+    const loc = cityText ? cityText + (c.via_relay ? '（经中转）' : '') : (c.via_relay ? '经中转' : '未知');
     return '<tr><td>' + (online ? '<span class="dot green"></span>' : '<span class="dot grey"></span>') + esc(c.ip || '—') + '</td>' +
       '<td>' + esc(loc) + '</td>' +
       '<td>' + esc(c.protocol || '—') + '</td>' +
@@ -9047,7 +9064,7 @@ function openUserConnections(u, serverNow) {
     '<div class="table-wrap device-table-wrap"><table><thead><tr><th>来源 IP</th><th>位置</th><th>协议</th><th>节点</th><th>最近连接</th><th>首次出现</th></tr></thead><tbody>' +
     (rows || '<tr><td colspan="6" class="muted">暂无连接来源记录</td></tr>') +
     '</tbody></table></div>' +
-    '<p class="muted small">连接来源不是设备数：同 WiFi 多台共用一个 IP、切网络一台多个 IP。经中转的来源是中转机 IP，不查城市。</p>' +
+    '<p class="muted small">连接来源不是设备数：同 WiFi 多台共用一个 IP、切网络一台多个 IP。经中转的来源由中转机采集真实 IP 查城市，标「（经中转）」；采集未覆盖时只标「经中转」。</p>' +
     '<div style="margin-top:12px;text-align:right"><button class="btn secondary" type="button" data-modal-close>关闭</button></div>', true);
 }
 function subUserStatusCell(u) {
@@ -9235,7 +9252,7 @@ function renderOnlineStats() {
     statCard('今日活跃', (r.today_active_count || 0) + ' 人', '今天零点后有过流量') +
     statCard('从未活跃', (r.never_active_count || 0) + ' 人', '建好后还没用过') +
     '</div>' +
-    '<p class="muted small" style="margin-top:8px">当前在线设备 ' + (r.online_devices || 0) + ' 台（自家客户端心跳，5 分钟内） · 当前连接来源 ' + (r.online_connections || 0) + ' 个（节点上报，5 分钟内）</p>';
+    '<p class="muted small" style="margin-top:8px">当前在线设备 ' + (r.online_devices || 0) + ' 台（自家客户端心跳，5 分钟内） · 当前连接来源 ' + (r.online_connections || 0) + ' 个（节点/中转上报，5 分钟内）</p>';
   if (!users.length) {
     wrap.innerHTML = cards + '<p class="muted small" style="margin-top:12px">还没有订阅用户，先去订阅页建用户。</p>';
     return;
@@ -9271,6 +9288,7 @@ function renderOnlineStats() {
       '<td>' + userConnectionsCell(u, serverNow) + '</td>' +
       '<td>' + userConnectionsLastCell(u) + '</td></tr>').join('') +
     '</tbody></table></div>' +
+    relayUnattributedHtml(r.relay_unattributed) +
     pagerHtml(pg.total, pg.cur, pg.totalPages, 'onlinestats') + '</div>';
   wrap.querySelectorAll('[data-user-devices]').forEach((btn) => btn.addEventListener('click', () => {
     const u = users.find((x) => x.id === btn.getAttribute('data-user-devices'));

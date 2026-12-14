@@ -146,9 +146,8 @@ func (s *Server) handleTrafficDashboard(w http.ResponseWriter, r *http.Request) 
 	}
 	s.centralMu.Unlock()
 	latest, update := s.latestVersion()
-	// v1.4.105：管理面板总览（流量看板）在线用户卡与完整面板
-	// 总览卡同一口径，状态条一并回在线/总用户数。
-	onlineUsers, totalUsers := s.onlineUserCounts(now)
+	// v1.4.109：流量看板「当前在线用户」卡撤除，status
+	// 不再带 online_users/total_users。
 
 	// ---------- 按用户 ----------
 	planName := map[string]string{}
@@ -458,7 +457,6 @@ func (s *Server) handleTrafficDashboard(w http.ResponseWriter, r *http.Request) 
 		"status": map[string]any{
 			"nodes_online": nodesOnline, "nodes_total": len(nodes),
 			"remotes_online": remotesOnline, "remotes_total": remotesTotal,
-			"online_users": onlineUsers, "total_users": totalUsers,
 			"update_available": update, "latest_version": latest,
 		},
 		"cards": map[string]any{

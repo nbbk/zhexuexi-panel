@@ -964,6 +964,9 @@ type Server struct {
 	clientSessions        *clientSessionStore // 客户端会话令牌（v1.3.45，只存 SHA-256 哈希）
 	devices               *userDeviceStore    // 客户端心跳设备清单（v1.4.106，PANEL_HOME/user_devices.json）
 	conns                 *userConnStore      // 第三方连接来源清单（v1.4.108，PANEL_HOME/user_connections.json）
+	relayConnMu           sync.Mutex          // 中转入口采集缓存锁（v1.4.109）
+	relayConnCache        []relayConnEntry    // 中转入口采集缓存（内存，5 分钟过期不下发）
+	relayConnAt           time.Time           // 上次采集成功时刻
 	ipDB                  *ip2RegionDB        // 离线 IP 定位库（v1.4.106，nil = 定位降级未知）
 	opMu                  sync.Mutex          // 写操作锁（TryLock，占用时返回 409）
 	traffic               *trafficStore

@@ -82,18 +82,10 @@ func userOnlineAt(lastActiveAt int64, now time.Time) bool {
 	return now.Unix()-lastActiveAt <= int64(userOnlineWindow/time.Second)
 }
 
-// onlineUserCounts 数当前在线订阅用户数与总订阅用户数（首页
-// 统计卡与用户列表共用同一口径）。只数订阅用户（SubUsers），
-// 独立合并订阅不在内。
-func (s *Server) onlineUserCounts(now time.Time) (online, total int) {
-	online, total, _, _ = s.onlineStatsCounts(now)
-	return online, total
-}
-
 // onlineStatsCounts 在线统计页三卡共用计数（v1.4.105）：当前在线、
 // 总用户、今日活跃、从未活跃。今日活跃 = 最近活跃时间在服务器
 // 本地时区今天零点之后（含零点整）；从未活跃 = 从没记过活跃
-// 时间。只数订阅用户，口径与 onlineUserCounts 一致。
+// 时间。只数订阅用户（SubUsers），独立合并订阅不在内。
 func (s *Server) onlineStatsCounts(now time.Time) (online, total, todayActive, neverActive int) {
 	total = len(s.cfg.SubUsers)
 	y, m, d := now.Date()

@@ -89,6 +89,11 @@ type RemoteStatusSnapshot struct {
 	DiskPct       float64                `json:"disk_pct"`
 	RealmRunning  bool                   `json:"realm_running"`
 	RelayAddr     string                 `json:"relay_addr"`
+	// MachineIP 该远程面板本机公网 IP（v1.4.109 随
+	// central/status 下发）：域名登记的中转机靠它进
+	// relayIPSet，B 链接来源才能标经中转。老远程面板
+	// 不下发时为空。
+	MachineIP string `json:"machine_ip,omitempty"`
 	Landings      []remoteLandingSummary `json:"landings"`
 	LastCheckedAt string                 `json:"last_checked_at"`
 	LastOKAt      string                 `json:"last_ok_at"`
@@ -425,6 +430,9 @@ func (s *Server) centralRelayRoutesSummary() []centralRelayRoute {
 // v1.4.19：多带本机后端节点摘要（nodes），主面板随 2 分钟拉取链收走，
 // 不另起轮询。
 // v1.4.25：多带本机启用的中转路由摘要（relay_routes），同款拉取链。
+// v1.4.109：多带 machine_ip（本机公网 IP，供管理面板识别
+// 中转来源）与 relay_connections（中转入口采集的真实来源，
+// 缓存未过期才带；老管理面板忽略未知字段照常）。
 func (s *Server) handleCentralStatus(w http.ResponseWriter, r *http.Request) {
 	data, err := s.localStatusPayload()
 	if err != nil {
@@ -436,18 +444,23 @@ func (s *Server) handleCentralStatus(w http.ResponseWriter, r *http.Request) {
 		landings = []any{}
 	}
 	st := sampleSystem() // 复用 1.1.10 机器监控采样（根分区 statfs）
-	writeJSON(w, 200, okResp(map[string]any{
+	payload := map[string]any{
 		"panel_version":    Version,
 		"realm":            data["realm"],
 		"landings":         landings,
 		"relay_addr":       data["relay_addr"],
+		"machine_ip":       data["machine_ip"],
 		"disk_pct":         st.DiskPct,
 		"disk_total_bytes": st.DiskTotalBytes,
 		"disk_used_bytes":  st.DiskUsedBytes,
 		"disk_free_bytes":  st.DiskFreeBytes,
 		"nodes":            s.centralNodesSummary(),
 		"relay_routes":     s.centralRelayRoutesSummary(),
-	}))
+	}
+	if conns, fresh := s.relayConnectionsSnapshot(time.Now()); fresh {
+		payload["relay_connections"] = conns
+	}
+	writeJSON(w, 200, okResp(payload))
 }
 
 // ---------- 主面板端：调远程面板的 HTTP 客户端 ----------
@@ -522,10 +535,15 @@ func (s *Server) fetchRemoteStatus(rem RemotePanel) (*RemoteStatusSnapshot, erro
 		Realm        struct{ Running bool } `json:"realm"`
 		DiskPct      float64                `json:"disk_pct"`
 		RelayAddr    string                 `json:"relay_addr"`
+		MachineIP    string                 `json:"machine_ip"`
 		Landings     []remoteLandingSummary `json:"landings"`
 		Nodes        []centralNodeSummary   `json:"nodes"`
 		RelayRoutes  []centralRelayRoute    `json:"relay_routes"`
-		Error        string                 `json:"error"`
+		// RelayConnections 中转入口采集（v1.4.109）：单独用
+		// RawMessage 解码，畸形整段忽略不拖垮状态拉取；
+		// 老远程面板不带照常。
+		RelayConnections json.RawMessage `json:"relay_connections"`
+		Error            string          `json:"error"`
 	}
 	if err := json.Unmarshal(body, &resp); err != nil {
 		return nil, fmt.Errorf("local：远程面板返回的内容解析失败：%v", err)
@@ -552,7 +570,7 @@ func (s *Server) fetchRemoteStatus(rem RemotePanel) (*RemoteStatusSnapshot, erro
 	snap := &RemoteStatusSnapshot{
 		ID: rem.ID, Name: rem.Name, BaseURL: rem.BaseURL,
 		Online: true, Version: resp.PanelVersion, LandingCount: len(resp.Landings),
-		DiskPct: resp.DiskPct, RealmRunning: resp.Realm.Running, RelayAddr: resp.RelayAddr,
+		DiskPct: resp.DiskPct, RealmRunning: resp.Realm.Running, RelayAddr: resp.RelayAddr, MachineIP: resp.MachineIP,
 		Landings: resp.Landings, LastCheckedAt: now, LastOKAt: now,
 		Nodes:       resp.Nodes,
 		RelayRoutes: resp.RelayRoutes,
@@ -572,6 +590,10 @@ func (s *Server) fetchRemoteStatus(rem RemotePanel) (*RemoteStatusSnapshot, erro
 	if snap.RelayRoutes == nil {
 		snap.RelayRoutes = []centralRelayRoute{}
 	}
+	// v1.4.109：中转入口采集随状态拉取入账（畸形/缺失整段
+	// 忽略，见 ingestRelayConnections）；入账失败不影响
+	// 状态快照本身。
+	s.ingestRelayConnections(resp.RelayConnections, time.Now())
 	return snap, nil
 }
 
