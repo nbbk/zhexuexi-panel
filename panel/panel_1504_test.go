@@ -20,15 +20,15 @@ import (
 )
 
 func TestVersion1504(t *testing.T) {
-	if Version != "1.4.107" {
-		t.Fatalf("Version 应为 1.4.107，实际 %q", Version)
+	if Version != "1.4.108" {
+		t.Fatalf("Version 应为 1.4.108，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.107" {
-		t.Fatalf("VERSION 文件应为 1.4.107，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.108" {
+		t.Fatalf("VERSION 文件应为 1.4.108，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -70,8 +70,8 @@ func TestTutorial1504(t *testing.T) {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	s := string(tut)
-	if !strings.Contains(s, "面板版本现状以 **1.4.107** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.107")
+	if !strings.Contains(s, "面板版本现状以 **1.4.108** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.108")
 	}
 	for _, want := range []string{"在线状态与离线时长（1.4.104 起，1.4.105 独立成页）", "最近 5 分钟内有流量算在线", "从未活跃"} {
 		if !strings.Contains(s, want) {
@@ -85,7 +85,7 @@ func TestTutorial1504(t *testing.T) {
 	html := string(ih)
 	for _, want := range []string{"在线状态与离线时长（1.4.104 起，1.4.105 独立成页）", `id="online-stats-filter"`, `id="online-stats-sort"`, `data-info="h205"`} {
 		if !strings.Contains(html, want) {
-			t.Fatalf("index.html 缺 1.4.107：%s", want)
+			t.Fatalf("index.html 缺 1.4.108：%s", want)
 		}
 	}
 	aj, err := os.ReadFile("web/app.js")
@@ -95,7 +95,7 @@ func TestTutorial1504(t *testing.T) {
 	js := string(aj)
 	for _, want := range []string{"subUserOnlineCell", "fmtOfflineDur", "overview-online-users", "online-first", `"h205"`} {
 		if !strings.Contains(js, want) {
-			t.Fatalf("app.js 缺 1.4.107 前端：%s", want)
+			t.Fatalf("app.js 缺 1.4.108 前端：%s", want)
 		}
 	}
 }

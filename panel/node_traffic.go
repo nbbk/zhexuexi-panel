@@ -130,6 +130,12 @@ type nodeTrafficReport struct {
 	// DisallowUnknownFields，缺字段会让新 agent 的上报整单 400，
 	// 见 1.4.75 的教训）。
 	UpstreamCaps []UpstreamCap `json:"upstream_caps,omitempty"`
+	// 第三方连接来源（v1.4.108，agent 随 60 秒上报带
+	// connections，元素 {user_key, source_ip, protocol,
+	// inbound_tag}，agent 内部按用户去重聚合）。用
+	// json.RawMessage 单独解码：字段畸形时整段丢弃，流量
+	// 记账与健康上报不受影响；老 agent 不带该字段照常。
+	Connections json.RawMessage `json:"connections,omitempty"`
 }
 
 // ---------- 窗口去重表（落盘） ----------
@@ -526,6 +532,9 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 			s.sendTelegram(a.tg)
 		}
 	}
+	// v1.4.108：第三方连接来源登记（状态类数据，重复窗口也
+	// 更新；畸形整段丢弃，不影响上面的流量记账）。
+	s.ingestNodeConnections(req.Connections, node, time.Now())
 	acceptedWindows := 0
 	if !dup {
 		acceptedWindows = 1

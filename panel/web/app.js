@@ -3797,6 +3797,7 @@ const INFO_NOTES = {
   "h203": {"title": "出口 IP 版本", "body": "只在走上游的入站上出现。自动＝按能力走：节点与上游都有 IPv6 才走 IPv6（经上游），缺一个就只走 IPv4，绝不回落直连；只用 IPv4＝强制走 IPv4；只用 IPv6＝强制走 IPv6（节点与上游都有 IPv6 才能选，否则置灰并写明原因）。失败就宁可不通，也不回落到直连。", "tut": "nodes"},
   "h204": {"title": "C 链接（上游孪生）", "body": "C 链接＝走上游 SOCKS5 出口的订阅链接（A 是直连，B 是中转）。入站设了上游后，面板另建一条孪生入站（名字带 -C），出 C 链接；原入站回到直连，只出 A 链接。孪生与原入站协议、SNI、证书一致，只端口不同；出口档位孪生自己带，默认自动。原入站上改上游，保存时同步到孪生；撤掉上游，孪生跟着删，C 链接随之消失。孪生上能改的是出口档位与启用状态。", "tut": "nodes"},
   "h205": {"title": "在线状态怎么判", "body": "节点每 60 秒上报一次每人流量；最近 5 分钟内有流量的人算在线。开着代理但完全没流量的，5 分钟后算离线，所以这里是“最近活跃”口径，不是严格的连接在线。离线时长＝现在减最近活跃时间；节点失联那段时间没有上报，活跃时间不刷新，离线时长会把失联时段也算进去。直连、中转、上游链接的流量都算，不区分。", "tut": "subscription"},
+  "h206": {"title": "第三方连接怎么算", "body": "第三方客户端不报心跳，这里看的是节点上报的连接来源 IP：谁的连接从哪个 IP、哪个城市连进来。连接来源不是设备数——同 WiFi 多台设备共用一个 IP，切网络一台设备会有多个 IP，只作参考。经中转的连接来源是中转机 IP，标“经中转”不查城市。自家客户端的设备平台在上面“自家客户端设备”区，两边分开统计、不混算。", "tut": "subscription"},
 };
 function showInfoNote(id) {
   const n = INFO_NOTES[id];
@@ -9018,6 +9019,37 @@ function openUserDevices(u, serverNow) {
     '<p class="muted small">位置按 IP 离线库定位到城市级；只统计自家客户端登录用户的心跳。</p>' +
     '<div style="margin-top:12px;text-align:right"><button class="btn secondary" type="button" data-modal-close>关闭</button></div>', true);
 }
+// v1.4.108：第三方连接来源格（节点上报，5 分钟内算在线来源）。
+function userConnectionsCell(u, serverNow) {
+  const conns = (u.connections || []).filter((c) => serverNow - (c.last_seen || 0) <= 300);
+  if (!conns.length) return '<span class="muted">—</span>';
+  return '<button class="btn secondary sm" type="button" data-user-connections="' + esc(u.id) + '">' + conns.length + ' 个来源</button>';
+}
+function userConnectionsLastCell(u) {
+  const conns = u.connections || [];
+  if (!conns.length) return '<span class="muted">—</span>';
+  const last = Math.max.apply(null, conns.map((c) => c.last_seen || 0));
+  return esc(fmtDate(new Date(last * 1000).toISOString()));
+}
+function openUserConnections(u, serverNow) {
+  const conns = u.connections || [];
+  const rows = conns.map((c) => {
+    const online = serverNow - (c.last_seen || 0) <= 300;
+    const loc = c.via_relay ? '经中转' : ([c.city, c.isp].filter(Boolean).join(' · ') || '未知');
+    return '<tr><td>' + (online ? '<span class="dot green"></span>' : '<span class="dot grey"></span>') + esc(c.ip || '—') + '</td>' +
+      '<td>' + esc(loc) + '</td>' +
+      '<td>' + esc(c.protocol || '—') + '</td>' +
+      '<td>' + esc(c.node_name || '—') + '</td>' +
+      '<td>' + esc(fmtDate(new Date((c.last_seen || 0) * 1000).toISOString())) + '</td>' +
+      '<td>' + esc(fmtDate(new Date((c.first_seen || 0) * 1000).toISOString())) + '</td></tr>';
+  }).join('');
+  openModal('<h2>' + esc(u.name || '') + ' 的连接来源</h2>' +
+    '<div class="table-wrap device-table-wrap"><table><thead><tr><th>来源 IP</th><th>位置</th><th>协议</th><th>节点</th><th>最近连接</th><th>首次出现</th></tr></thead><tbody>' +
+    (rows || '<tr><td colspan="6" class="muted">暂无连接来源记录</td></tr>') +
+    '</tbody></table></div>' +
+    '<p class="muted small">连接来源不是设备数：同 WiFi 多台共用一个 IP、切网络一台多个 IP。经中转的来源是中转机 IP，不查城市。</p>' +
+    '<div style="margin-top:12px;text-align:right"><button class="btn secondary" type="button" data-modal-close>关闭</button></div>', true);
+}
 function subUserStatusCell(u) {
   const broken = u.token_broken ? '<span class="badge red">令牌异常</span> ' : '';
   if (u.traffic_disabled) return broken + '<span class="badge red">已停用（' + esc(disabledReasonText(u.disabled_reason) || '流量用完') + '）</span>';
@@ -9203,7 +9235,7 @@ function renderOnlineStats() {
     statCard('今日活跃', (r.today_active_count || 0) + ' 人', '今天零点后有过流量') +
     statCard('从未活跃', (r.never_active_count || 0) + ' 人', '建好后还没用过') +
     '</div>' +
-    '<p class="muted small" style="margin-top:8px">当前在线设备 ' + (r.online_devices || 0) + ' 台（自家客户端心跳，5 分钟内）</p>';
+    '<p class="muted small" style="margin-top:8px">当前在线设备 ' + (r.online_devices || 0) + ' 台（自家客户端心跳，5 分钟内） · 当前连接来源 ' + (r.online_connections || 0) + ' 个（节点上报，5 分钟内）</p>';
   if (!users.length) {
     wrap.innerHTML = cards + '<p class="muted small" style="margin-top:12px">还没有订阅用户，先去订阅页建用户。</p>';
     return;
@@ -9219,19 +9251,34 @@ function renderOnlineStats() {
   }
   const pg = paginate(filtered, onlineStatsPage);
   onlineStatsPage = pg.cur;
+  // v1.4.108：两区展示——自家客户端设备（心跳）与第三方连接
+  // （节点上报连接来源），口径不同分开统计、不混算。筛选/
+  // 排序/搜索/分页两区共用同一份名单。
   wrap.innerHTML = cards +
-    '<div class="card" style="margin-top:12px"><div class="table-wrap online-table-wrap"><table><thead><tr><th>序号</th><th>名字</th><th>档位</th><th>在线状态</th><th>设备</th><th>最近活跃</th></tr></thead><tbody>' +
+    '<h3 style="margin:16px 0 8px">自家客户端设备</h3>' +
+    '<div class="card"><div class="table-wrap online-table-wrap"><table><thead><tr><th>序号</th><th>名字</th><th>档位</th><th>在线状态</th><th>设备</th><th>最近活跃</th></tr></thead><tbody>' +
     pg.slice.map((u, i) => '<tr><td>' + ((pg.cur - 1) * pg.per + i + 1) + '</td>' +
       '<td>' + esc(u.name || '') + (u.username ? '<br><span class="small muted">' + esc(u.username) + '</span>' : '') + '</td>' +
       '<td>' + esc(u.plan_name || '—') + '</td>' +
       '<td>' + subUserOnlineCell(u, serverNow) + '</td>' +
       '<td>' + userDevicesCell(u, serverNow) + '</td>' +
       '<td>' + subUserLastActiveCell(u) + '</td></tr>').join('') +
+    '</tbody></table></div></div>' +
+    '<h3 style="margin:16px 0 8px">第三方连接 <button type="button" class="info-btn" data-info="h206" aria-label="第三方连接口径说明">!</button></h3>' +
+    '<div class="card"><div class="table-wrap online-table-wrap"><table><thead><tr><th>序号</th><th>名字</th><th>连接来源</th><th>最近连接</th></tr></thead><tbody>' +
+    pg.slice.map((u, i) => '<tr><td>' + ((pg.cur - 1) * pg.per + i + 1) + '</td>' +
+      '<td>' + esc(u.name || '') + (u.username ? '<br><span class="small muted">' + esc(u.username) + '</span>' : '') + '</td>' +
+      '<td>' + userConnectionsCell(u, serverNow) + '</td>' +
+      '<td>' + userConnectionsLastCell(u) + '</td></tr>').join('') +
     '</tbody></table></div>' +
     pagerHtml(pg.total, pg.cur, pg.totalPages, 'onlinestats') + '</div>';
   wrap.querySelectorAll('[data-user-devices]').forEach((btn) => btn.addEventListener('click', () => {
     const u = users.find((x) => x.id === btn.getAttribute('data-user-devices'));
     if (u) openUserDevices(u, serverNow);
+  }));
+  wrap.querySelectorAll('[data-user-connections]').forEach((btn) => btn.addEventListener('click', () => {
+    const u = users.find((x) => x.id === btn.getAttribute('data-user-connections'));
+    if (u) openUserConnections(u, serverNow);
   }));
   if (pg.totalPages > 1 || pg.total > 10) wirePager(wrap, 'onlinestats', pg.cur, pg.totalPages, (p) => { onlineStatsPage = p; renderOnlineStats(); });
 }
