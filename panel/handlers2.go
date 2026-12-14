@@ -37,7 +37,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		"remote_backup":   s.remoteBackupStatus(),
 		"central_token":   map[string]any{"has_token": s.cfg.RemoteTokenHash != "", "created_at": s.cfg.RemoteTokenCreatedAt},
 		"subscription":    map[string]any{"public_domain": s.cfg.SubPublicDomain, "worker_origin": s.cfg.WorkerOrigin, "sub_path": s.subPath(), "file_name": s.cfg.SubFileName, "gateway_last_check": s.gatewayLastCheckView()},
-		"logo":            map[string]any{"has_logo": s.logoExists()},
+		"logo":            map[string]any{"has_logo": s.logoExists(), "favicon_version": s.faviconVersion()},
 		// 登录安全（v1.3.8，可选，默认关）：telegram_configured 指 Telegram 提醒
 		// 真能发（开关开着且 Token 与 Chat ID 都填了），没配好时登录告警开关置灰；
 		// 密钥与备用码明文绝不经这个接口返回。

@@ -11,7 +11,9 @@
 <meta name="apple-mobile-web-app-title" content="__PANEL_NAME__">
 <meta name="theme-color" content="#2B7FFF">
 <!-- 内联 manifest：可“存到主屏幕”，无外部依赖 -->
-<link rel="manifest" href='data:application/manifest+json,{"name":"__PANEL_NAME_MANIFEST__","short_name":"__PANEL_NAME_MANIFEST__","display":"standalone","start_url":".","theme_color":"%232B7FFF","background_color":"%23f4f6fa","icons":[]}'>
+<link rel="manifest" href='data:application/manifest+json,{"name":"__PANEL_NAME_MANIFEST__","short_name":"__PANEL_NAME_MANIFEST__","display":"standalone","start_url":".","theme_color":"%232B7FFF","background_color":"%23f4f6fa","icons":[{"src":"/favicon.ico?v=__FAVICON_VERSION__","sizes":"any"}]}'>
+<!-- 网页图标（favicon）：服务端按当前面板 Logo 注入，设了 Logo 用 Logo 图、没设用默认图，换图后刷新即更新 -->
+__FAVICON_LINK__
 <link rel="stylesheet" href="style.css">
 <!-- 内联关键样式：即使 style.css 加载失败，登录页与后台也不会堆在一起显示 -->
 <style>.hidden{display:none!important}</style>
@@ -523,7 +525,7 @@
           </div>
               <div class="card" id="card-logo">
             <h2>面板 Logo</h2>
-            <p class="muted">传一张图片，圆形显示在面板左上角和登录页面板名称上方；没传显示默认样式。文件存在面板数据目录里，更新面板不会丢；换图直接重新上传，删掉就恢复默认。只支持 PNG、JPG、GIF、WebP，大小不超过 2MB。</p>
+            <p class="muted">传一张图片，圆形显示在面板左上角和登录页面板名称上方，并同步为浏览器标签图标（favicon，登录页与后台都显示）；没传显示默认样式与默认图标。文件存在面板数据目录里，更新面板不会丢；换图直接重新上传、删掉恢复默认，标签图标跟着变（刷新页面即更新，个别浏览器要关掉标签重新打开）。只支持 PNG、JPG、GIF、WebP，大小不超过 2MB；大图作标签图标时自动缩到 128px，不拖慢页面打开。</p>
             <div class="logo-preview-wrap"><img id="logo-preview" class="login-logo hidden" src="/logo" alt="Logo 预览"><span id="logo-preview-default" class="logo-default login-logo">管</span></div>
             <div class="btn-row"><input type="file" id="logo-input" accept="image/png,image/jpeg,image/gif,image/webp"><button class="btn" id="btn-logo-upload" type="button">上传 Logo</button><button class="btn btn-danger" id="btn-logo-delete" type="button">删除 Logo</button></div>
             <div id="logo-msg" class="hint"></div>
@@ -1383,7 +1385,7 @@
             <p><b>界面：液态玻璃（1.4.102 起）：</b>顶上的标题栏是一条满宽常驻玻璃条（半透明磨砂面，滚过的内容从栏下经过时被糊成柔和色块、字认不出来），布局与原来一样；卡片、节点列表、侧栏导航都是同一套玻璃面；弹窗、手机抽屉用更实的玻璃面（底下内容模糊到不干扰阅读，仍保留玻璃感）。统计样式切换（卡片／表格／图表）是滑动滑块。十套主题可选（玻璃／浅色／深色／湖光／落日／深夜／云白／雾蓝／深蓝／石墨，右上主题按钮切换或设置页“界面主题”卡片里点开弹窗选），换底色不换布局；深色底下文字仍可读。</p>
             <h3>进阶</h3>
             <p><b>各页面是干什么的：</b>总览看机器状态与落地延迟；添加落地是老一代落地（landing-node）的入口；落地管理管老一代落地与证书；节点管后端节点与入站；节点链接看入站的直连与中转链接；服务与日志看 realm 与面板服务状态；设置管面板本身；防火墙只管本机防火墙（ufw），云厂商安全组面板管不了，要去云厂商控制台放行；流量看用量；集中管理管多台远程面板与独立合并订阅；订阅管档位、分组、用户与订阅设置；教程就是本页。</p>
-            <p><b>设置页 7 个选项卡：</b>基础是面板模式／面板名称／登录页签名／面板 Logo／登录页公告／面板端口／任意门地址；安全是改密码／登录安全／IP 白名单／HTTPS／Cloudflare Token／远程管理令牌；审计日志是审计日志列表，每页 20 条；域名与反代现在只有一张搬家提示卡，订阅对外域名、订阅路径、订阅网关已经搬到订阅页的订阅设置子选项卡；提醒是 Telegram 提醒／机器监控告警／延迟探测；备份是备份／远程备份（异地备份）；系统是检查更新／导出导入／限流端口与倍率／内存看门狗／端口跳跃。管理面板模式下本机两张卡（任意门地址、延迟探测）照常隐藏，但每个选项卡都还有内容，不会点开是空的。</p>
+            <p><b>设置页 7 个选项卡：</b>基础是面板模式／面板名称／登录页签名／面板 Logo／登录页公告／面板端口／任意门地址；安全是改密码／登录安全／IP 白名单／HTTPS／Cloudflare Token／远程管理令牌；审计日志是审计日志列表，每页 20 条；域名与反代现在只有一张搬家提示卡，订阅对外域名、订阅路径、订阅网关已经搬到订阅页的订阅设置子选项卡；提醒是 Telegram 提醒／机器监控告警／延迟探测；备份是备份／远程备份（异地备份）；系统是检查更新／导出导入／限流端口与倍率／内存看门狗／端口跳跃。管理面板模式下本机两张卡（任意门地址、延迟探测）照常隐藏，但每个选项卡都还有内容，不会点开是空的。<b>面板 Logo 同步网页图标：</b>在设置页基础选项卡上传 Logo 后，浏览器标签图标（favicon）自动用同一张图，登录页与后台都显示，管理面板与完整面板都生效；没上传时是默认图标。换图或删图后标签图标跟着变，刷新页面即更新，个别浏览器缓存较久时关掉标签重新打开。大图作图标时自动缩到 128px（WebP 原样），不拖慢页面打开。</p>
             <p><b>客户端更新（三通道，0.1.37 起）：</b>客户端查新版、下载新版，走三条通道，默认“自动”，按顺序试：①阿里云 OSS（最快，国内直连）→ ②GitHub（官方 Release）→ ③自家服务器（单独一台机器上 Caddy 静态托管，如 update.example.com；1.4.73 起面板机不再直接托管更新文件）。三条里只要有一条通，更新就能查到；三条全挂才报失败。客户端里固定选一个通道后只走它，失败不换通道、如实报错，查不到更新时用它定位是哪条通道出了问题。细说见客户端仓 TUTORIAL.md。</p>
             <p><b>常见错法：</b>在管理面板模式下找部署与落地选项卡——这两个选项卡在管理面板模式下是隐藏的，要去完整面板（中转面板）上操作；把面板当成流量入口——面板挂了转发照常跑，先查节点与中转本身，不要先重装面板。</p>
             <p class="small muted">详见仓库 TUTORIAL.md 第 1 章。</p>

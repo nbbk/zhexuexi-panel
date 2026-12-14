@@ -5703,7 +5703,7 @@ async function loadSettingsPage(opts) {
     }
     renderSecurityCard(sec);
     // 面板 Logo（v1.3.20）：登录页、侧边栏与设置页预览按有没有 Logo 显示。
-    refreshLogoViews(!!(st.logo && st.logo.has_logo));
+    refreshLogoViews(!!(st.logo && st.logo.has_logo), st.logo && st.logo.favicon_version);
     $('#update-box').innerHTML = '<div class="kv"><span>当前版本</span><b>' + esc(st.version || '—') + '</b></div>' +
       '<div class="kv"><span>最新版本</span><b>' + esc(st.latest_version || '—') + '</b></div>' +
       '<div class="kv"><span>状态</span><b>' + (st.update_available ? '<span class="badge yellow">有更新</span>' : '<span class="badge green">已是最新</span>') + '</b></div>' +
@@ -8499,8 +8499,20 @@ function initLogos() {
   });
 }
 // refreshLogoViews: 设置页回填后按有没有 Logo 切换三处显示（有 Logo 时带
-// 时间戳重新拉一次，换图后立即生效，不用等缓存过期）。
-function refreshLogoViews(hasLogo) {
+// 时间戳重新拉一次，换图后立即生效，不用等缓存过期）；同时把浏览器标签
+// 图标（favicon，v1.4.111）换成新版本地址，当前标签不用刷新就跟着变。
+function refreshLogoViews(hasLogo, faviconVersion) {
+  const faviconHref = '/favicon.ico?v=' + (faviconVersion || Date.now());
+  [['#panel-favicon', 'icon'], ['#panel-touch-icon', 'apple-touch-icon']].forEach(([sel, rel]) => {
+    let link = document.querySelector(sel);
+    if (!link) {
+      link = document.createElement('link');
+      link.id = sel.slice(1);
+      link.rel = rel;
+      document.head.appendChild(link);
+    }
+    if (link.getAttribute('href') !== faviconHref) link.setAttribute('href', faviconHref);
+  });
   [['#login-logo', '#login-logo-default'], ['#brand-logo', '#brand-logo-default'], ['#logo-preview', '#logo-preview-default']].forEach(([imgSel, defSel]) => {
     const img = $(imgSel), def = $(defSel);
     if (!img || !def) return;
@@ -8518,22 +8530,22 @@ async function uploadLogo() {
   try {
     const r = await apiPostForm('/api/v1/settings/logo', fd);
     const msg = $('#logo-msg');
-    if (msg) msg.textContent = '已上传，圆形显示在面板左上角与登录页。';
+    if (msg) msg.textContent = '已上传，圆形显示在面板左上角与登录页，浏览器标签图标已同步。';
     toast('Logo 已上传', 'ok');
-    refreshLogoViews(!!(r && r.has_logo));
+    refreshLogoViews(!!(r && r.has_logo), r && r.favicon_version);
     input.value = '';
   } catch (err) { toast('上传失败：' + err.message, 'err'); }
 }
 // 删除 Logo：删文件、清 MIME，之后显示默认样式。
 async function deleteLogo() {
-  const ok = await confirmModal('删除面板 Logo', '<p>删掉后面板左上角与登录页恢复默认样式。确定吗？</p>', '删除 Logo', true);
+  const ok = await confirmModal('删除面板 Logo', '<p>删掉后面板左上角、登录页与浏览器标签图标恢复默认样式。确定吗？</p>', '删除 Logo', true);
   if (!ok) return;
   try {
-    await api('/api/v1/settings/logo', { method: 'DELETE' });
+    const r = await api('/api/v1/settings/logo', { method: 'DELETE' });
     const msg = $('#logo-msg');
     if (msg) msg.textContent = '已删除，恢复默认样式。';
     toast('Logo 已删除', 'ok');
-    refreshLogoViews(false);
+    refreshLogoViews(false, r && r.favicon_version);
     const input = $('#logo-input');
     if (input) input.value = '';
   } catch (err) { toast('删除失败：' + err.message, 'err'); }

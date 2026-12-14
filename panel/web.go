@@ -23,7 +23,9 @@ var webFS embed.FS
 // （v1.3.4，默认 哲学系面板）：__PANEL_NAME__（标题、meta、品牌等 HTML 位置，
 // 按 HTML 转义）、__PANEL_NAME_MANIFEST__（内联 data: manifest 里的
 // name/short_name，按 URL 百分号编码，浏览器解码后读到的就是原名）。
-// app.js/style.css 里没有占位符，不受影响。
+// v1.4.111 起另有 __FAVICON_LINK__（网页图标 link，按当前 Logo 注入
+// 带版本参数的 /favicon.ico 地址）与 __FAVICON_VERSION__（manifest
+// icons 里的同一版本）。app.js/style.css 里没有占位符，不受影响。
 func (s *Server) serveEmbeddedWeb(w http.ResponseWriter, r *http.Request) {
 	p := strings.TrimPrefix(r.URL.Path, "/")
 	if p == "" {
@@ -84,6 +86,8 @@ func (s *Server) renderIndexHTML() ([]byte, error) {
 	name := s.panelName()
 	out := strings.ReplaceAll(string(data), "__PANEL_NAME__", html.EscapeString(name))
 	out = strings.ReplaceAll(out, "__PANEL_NAME_MANIFEST__", url.PathEscape(name))
+	out = strings.ReplaceAll(out, "__FAVICON_LINK__", s.faviconLinkHTML())
+	out = strings.ReplaceAll(out, "__FAVICON_VERSION__", s.faviconVersion())
 	return []byte(out), nil
 }
 

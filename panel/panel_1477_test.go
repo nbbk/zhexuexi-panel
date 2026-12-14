@@ -19,22 +19,22 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-// TestVersion1477 版本号与 VERSION 文件都是 1.4.110。
+// TestVersion1477 版本号与 VERSION 文件都是 1.4.111。
 func TestVersion1477(t *testing.T) {
-	if Version != "1.4.110" {
-		t.Fatalf("Version 应为 1.4.110，实际 %q", Version)
+	if Version != "1.4.111" {
+		t.Fatalf("Version 应为 1.4.111，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.110" {
-		t.Fatalf("VERSION 文件应为 1.4.110，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.111" {
+		t.Fatalf("VERSION 文件应为 1.4.111，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1477 CHANGELOG 有 v1.4.110 一节（置顶，在 v1.4.109 之上），
-// 写明 1.4.110 的内容（双离线库互校、运营商出口、qqwry）；v1.4.109 一节仍在下面，仍提中转入口、未归属、经中转（历史不动）；v1.4.108 一节仍在下面，仍提第三方连接、连接来源、经中转（历史不动）；v1.4.106 一节仍在下面，仍提设备、心跳、IP 定位（历史不动）；v1.4.104 一节仍在下面，仍提在线、离线、最近活跃（历史不动）；v1.4.107 一节仍在下面，仍提设备平台、平板、电视（历史不动）；v1.4.105 一节仍在下面，仍提在线统计、独立页面、今日活跃（历史不动）；v1.4.103 一节仍在下面，仍提弹窗选、新建、radio（历史不动）；v1.4.102 一节仍在下面，仍提七套主题、布局、液态玻璃（历史不动）；v1.4.101 一节仍在下面，仍提 液态玻璃、置顶栏、弹簧（历史不动）；v1.4.98 一节仍在下面，仍提
+// TestChangelog1477 CHANGELOG 有 v1.4.111 一节（置顶，在 v1.4.110 之上），
+// 写明 1.4.111 的内容（favicon、浏览器标签图标、128px）；v1.4.110 一节仍在下面，仍提双离线库互校、运营商出口、qqwry（历史不动）；v1.4.109 一节仍在下面，仍提中转入口、未归属、经中转（历史不动）；v1.4.108 一节仍在下面，仍提第三方连接、连接来源、经中转（历史不动）；v1.4.106 一节仍在下面，仍提设备、心跳、IP 定位（历史不动）；v1.4.104 一节仍在下面，仍提在线、离线、最近活跃（历史不动）；v1.4.107 一节仍在下面，仍提设备平台、平板、电视（历史不动）；v1.4.105 一节仍在下面，仍提在线统计、独立页面、今日活跃（历史不动）；v1.4.103 一节仍在下面，仍提弹窗选、新建、radio（历史不动）；v1.4.102 一节仍在下面，仍提七套主题、布局、液态玻璃（历史不动）；v1.4.101 一节仍在下面，仍提 液态玻璃、置顶栏、弹簧（历史不动）；v1.4.98 一节仍在下面，仍提
 // 感叹号、说明弹窗、入站编辑（历史不动）；v1.4.97 一节仍在下面，仍提
 // 普通、Flow、回填（历史不动）；v1.4.96 一节仍在下面，仍提
 // 确认框、下拉、Flow（历史不动）；v1.4.95 一节仍在下面，仍提
@@ -63,20 +63,33 @@ func TestChangelog1477(t *testing.T) {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.110") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.110 一节")
+	if !strings.Contains(s, "### v1.4.111") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.111 一节")
 	}
-	if strings.Index(s, "### v1.4.110") > strings.Index(s, "### v1.4.109") {
-		t.Fatal("CHANGELOG.md 里 v1.4.110 一节应在 v1.4.109 之上（置顶）")
+	if strings.Index(s, "### v1.4.111") > strings.Index(s, "### v1.4.110") {
+		t.Fatal("CHANGELOG.md 里 v1.4.111 一节应在 v1.4.110 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.110"):]
+	sec := s[strings.Index(s, "### v1.4.111"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"双离线库互校", "运营商出口", "qqwry"} {
+	for _, want := range []string{"favicon", "浏览器标签图标", "128px"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.110 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.111 一节应提到：%s", want)
 		}
+	}
+	// v1.4.110 一节仍在下面，历史内容不动：仍提 双离线库互校、运营商出口、qqwry。
+	sec110 := s[strings.Index(s, "### v1.4.110"):]
+	if i := strings.Index(sec110[10:], "\n### v"); i >= 0 {
+		sec110 = sec110[:10+i]
+	}
+	for _, want := range []string{"双离线库互校", "运营商出口", "qqwry"} {
+		if !strings.Contains(sec110, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.110 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.110") > strings.Index(s, "### v1.4.109") {
+		t.Fatal("CHANGELOG.md 里 v1.4.110 一节应在 v1.4.109 之上（历史）")
 	}
 	// v1.4.109 一节仍在下面，历史内容不动：仍提 中转入口、未归属、经中转。
 	sec109 := s[strings.Index(s, "### v1.4.109"):]
@@ -477,8 +490,8 @@ func TestTutorialVersion1477(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.110** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.110")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.111** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.111")
 	}
 }
 
