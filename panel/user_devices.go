@@ -10,9 +10,10 @@ package main
 // 硬口径：
 //   - 纯新增：老客户端不报心跳一切照常；心跳处理失败只影响
 //     本次心跳，不碰登录/订阅等现有客户端 API。
-//   - IP 定位只用离线库 ip2region（Apache-2.0），绝不把用户
-//     IP 发给第三方在线查询。库嵌入二进制；PANEL_HOME 下放
-//     ip2region_v4.xdb 可覆盖内置库（更新库的口径，见教程）。
+//   - IP 定位只用离线库（ip2region＋纯真 qqwry 双库互校，
+//     v1.4.110，见 ip_location.go），绝不把用户 IP 发给第
+//     三方在线查询。库嵌入二进制；PANEL_HOME 下放新版
+//     ip2region_v4.xdb 或 qqwry.dat 可覆盖对应内置库。
 //   - 库缺失/损坏、设备文件损坏时降级为无设备数据，面板其余
 //     功能照常启动运行。
 //   - 来源 IP 取直连对端（clientIP 现有口径，不信任
@@ -141,14 +142,20 @@ func (s *Server) ipLocation(ipStr string) (city, isp string) {
 	if ip.IsPrivate() || ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsUnspecified() {
 		return "内网", ""
 	}
-	region := ""
+	region, qqLoc := "", ""
 	if s.ipDB != nil {
-		region = s.ipDB.lookup(ipStr)
+		if s.ipDB.xdb != nil {
+			region = s.ipDB.xdb.lookup(ipStr)
+		}
+		if s.ipDB.qq != nil {
+			qqLoc = s.ipDB.qq.lookup(ipStr)
+		}
 	}
-	if region == "" {
+	if region == "" && qqLoc == "" {
 		return "未知", ""
 	}
-	return parseIPRegion(region)
+	province, city, isp := parseIPRegionFull(region)
+	return mergeIPLocation(province, city, isp, qqLoc)
 }
 
 // parseIPRegion 把 ip2region 区域串解析成（城市，运营商）。
@@ -162,6 +169,16 @@ func (s *Server) ipLocation(ipStr string) (city, isp string) {
 // 城市为 0/空时退省份，再退国家；城市尾缀「市」去掉显示
 // （广州市→广州）。解析不出城市回「未知」。
 func parseIPRegion(region string) (city, isp string) {
+	_, city, isp = parseIPRegionFull(region)
+	return city, isp
+}
+
+// parseIPRegionFull 同 parseIPRegion，另返回省份（双库互校
+// 比对省份用，v1.4.110）。region 为空时全空。
+func parseIPRegionFull(region string) (province, city, isp string) {
+	if strings.TrimSpace(region) == "" {
+		return "", "", ""
+	}
 	parts := strings.Split(region, "|")
 	get := func(i int) string {
 		if i >= 0 && i < len(parts) {
@@ -171,7 +188,6 @@ func parseIPRegion(region string) (city, isp string) {
 		}
 		return ""
 	}
-	var province string
 	if len(parts) == 5 && isCountryCode(get(4)) {
 		province, city, isp = get(1), get(2), get(3)
 	} else if len(parts) >= 5 {
@@ -193,7 +209,7 @@ func parseIPRegion(region string) (city, isp string) {
 	if r := []rune(city); len(r) > 2 && r[len(r)-1] == '市' {
 		city = string(r[:len(r)-1])
 	}
-	return city, isp
+	return province, city, isp
 }
 
 // isCountryCode 末段是不是两位大写字母国家代码（CN/US/AU…）。

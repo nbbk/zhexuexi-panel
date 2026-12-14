@@ -20,15 +20,15 @@ import (
 )
 
 func TestVersion1505(t *testing.T) {
-	if Version != "1.4.109" {
-		t.Fatalf("Version 应为 1.4.109，实际 %q", Version)
+	if Version != "1.4.110" {
+		t.Fatalf("Version 应为 1.4.110，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.109" {
-		t.Fatalf("VERSION 文件应为 1.4.109，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.110" {
+		t.Fatalf("VERSION 文件应为 1.4.110，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -73,8 +73,8 @@ func TestTutorial1505(t *testing.T) {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	s := string(tut)
-	if !strings.Contains(s, "面板版本现状以 **1.4.109** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.109")
+	if !strings.Contains(s, "面板版本现状以 **1.4.110** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.110")
 	}
 	for _, want := range []string{"在线统计", "今日活跃", "从未活跃", "管理面板与完整面板都有"} {
 		if !strings.Contains(s, want) {
@@ -88,7 +88,7 @@ func TestTutorial1505(t *testing.T) {
 	html := string(ih)
 	for _, want := range []string{`id="page-onlinestats"`, `id="online-stats-search"`, `id="online-stats-filter"`, `id="online-stats-sort"`, `id="online-stats-body"`, `data-info="h205"`} {
 		if !strings.Contains(html, want) {
-			t.Fatalf("index.html 缺 1.4.109：%s", want)
+			t.Fatalf("index.html 缺 1.4.110：%s", want)
 		}
 	}
 	for _, gone := range []string{`id="sub-user-online-filter"`, `id="sub-user-sort"`} {
@@ -108,7 +108,7 @@ func TestTutorial1505(t *testing.T) {
 		"goto('onlinestats')",
 	} {
 		if !strings.Contains(js, want) {
-			t.Fatalf("app.js 缺 1.4.109 前端：%s", want)
+			t.Fatalf("app.js 缺 1.4.110 前端：%s", want)
 		}
 	}
 	if strings.Contains(js, "<th>在线状态</th><th class=\"col-last-active\">") {
