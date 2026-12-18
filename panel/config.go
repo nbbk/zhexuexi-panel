@@ -218,7 +218,14 @@ type PanelConfig struct {
 	// 空 = 没填过，loadConfig 按 defaultHopPorts 补；入站可单独改
 	// （NodeInbound.HopPorts），空着就用这个全局默认。
 	HopPorts string `json:"hop_ports,omitempty"`
-	Version  string      `json:"version"`
+	// 审计规则（v1.4.112）：全局域名拦截规则，见 audit_rules.go；
+	// 启用规则随节点配置文档下发（audit_rules 字段），agent
+	// 0.1.21 起在落地节点执行。AuditRulesSeeded 是预置规则种子
+	// 标记：置位后预置规则删了也不自动恢复。旧 config.json 里
+	// 没有这两项时 loadConfig 写入六条预置规则（默认禁用）。
+	AuditRules       []AuditRule `json:"audit_rules,omitempty"`
+	AuditRulesSeeded bool        `json:"audit_rules_seeded,omitempty"`
+	Version          string      `json:"version"`
 }
 
 // ---------- 内存看门狗设置（v1.4.75） ----------
@@ -1073,7 +1080,7 @@ func (s *Server) loadConfig() error {
 		if err != nil {
 			return err
 		}
-		s.cfg = PanelConfig{Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg(), Watchdog: defaultWatchdogCfg(), HopPorts: defaultHopPorts}
+		s.cfg = PanelConfig{AuditRules: presetAuditRules(time.Now().UTC().Format(time.RFC3339)), AuditRulesSeeded: true, Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg(), Watchdog: defaultWatchdogCfg(), HopPorts: defaultHopPorts}
 		if s.env.Port == 0 {
 			s.cfg.Port = 11111
 		}
@@ -1136,6 +1143,14 @@ func (s *Server) loadConfig() error {
 	// 旧 config.json 里没有端口跳跃全局默认时补默认值（1.4.76 之前装的面板）
 	if strings.TrimSpace(s.cfg.HopPorts) == "" {
 		s.cfg.HopPorts = defaultHopPorts
+	}
+	// 审计规则预置种子（v1.4.112）：老 config.json 没有种子标记
+	// 时写入六条预置规则（默认禁用）并落盘；落盘失败只记日志、
+	// 不拦启动（内存里已有，下次保存自然落盘）。
+	if s.seedAuditRules() {
+		if err := s.saveConfig(); err != nil {
+			log.Printf("审计规则预置种子落盘失败：%v（规则已在内存，下次保存时落盘）", err)
+		}
 	}
 	return nil
 }

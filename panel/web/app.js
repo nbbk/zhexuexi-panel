@@ -366,6 +366,9 @@ PAGES.push({ id: 'subconvert', title: '订阅转换', icon: PAGES.find((p) => p.
 // v1.4.105：在线统计独立页（管理面板与完整面板都显示，图标复用
 // 订阅页的，不另写内联 SVG）。
 PAGES.push({ id: 'onlinestats', title: '在线统计', icon: PAGES.find((p) => p.id === 'subscription').icon });
+// v1.4.112：审计规则独立页（管理面板与完整面板都显示，图标复用
+// 落地证书页的，不另写内联 SVG）。
+PAGES.push({ id: 'auditrules', title: '审计规则', icon: PAGES.find((p) => p.id === 'certs').icon });
 let currentPage = 'overview';
 let landingsCache = [];
 let statusCache = null;
@@ -374,7 +377,7 @@ let logsTimer = null;
 // 管理面板模式（v1.2.8）：true = 这台面板只做集中管理；本地页全部隐藏，
 // 只留集中管理、订阅、节点与设置；由 /api/v1/me 下发，设置页可切换（切完整页刷新）。
 let managerOnly = false;
-const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'onlinestats', 'nodes', 'subconvert', 'tutorial', 'settings'];
+const MANAGER_PAGES = ['trafficdash', 'central', 'subscription', 'onlinestats', 'nodes', 'auditrules', 'subconvert', 'tutorial', 'settings'];
 function visiblePages() {
   if (!managerOnly) return PAGES.filter((p) => !p.managerOnly);
   // 管理面板模式：按 MANAGER_PAGES 的顺序排（集中管理在前，设置在后），
@@ -479,6 +482,7 @@ function loadPage(page) {
   else if (page === 'trafficdash') return loadTrafficDash();
   else if (page === 'subconvert') return loadSubConvert();
   else if (page === 'onlinestats') return loadOnlineStats();
+  else if (page === 'auditrules') return loadAuditRules();
   else if (page === 'central') return loadCentral();
   else if (page === 'tutorial') return loadTutorialPage();
   return Promise.resolve();
@@ -3791,7 +3795,11 @@ const INFO_NOTES = {
   "h204": {"title": "C 链接（上游孪生）", "body": "C 链接＝走上游 SOCKS5 出口的订阅链接（A 是直连，B 是中转）。入站设了上游后，面板另建一条孪生入站（名字带 -C），出 C 链接；原入站回到直连，只出 A 链接。孪生与原入站协议、SNI、证书一致，只端口不同；出口档位孪生自己带，默认自动。原入站上改上游，保存时同步到孪生；撤掉上游，孪生跟着删，C 链接随之消失。孪生上能改的是出口档位与启用状态。", "tut": "nodes"},
   "h205": {"title": "在线状态怎么判", "body": "节点每 60 秒上报一次每人流量；最近 5 分钟内有流量的人算在线。开着代理但完全没流量的，5 分钟后算离线，所以这里是“最近活跃”口径，不是严格的连接在线。离线时长＝现在减最近活跃时间；节点失联那段时间没有上报，活跃时间不刷新，离线时长会把失联时段也算进去。直连、中转、上游链接的流量都算，不区分。", "tut": "subscription"},
   "h206": {"title": "第三方连接怎么算", "body": "第三方客户端不报心跳，这里看的是连接来源 IP：谁的连接从哪个 IP、哪个城市连进来。连接来源不是设备数——同 WiFi 多台设备共用一个 IP，切网络一台设备会有多个 IP，只作参考。经中转的连接由中转机采集真实来源 IP 查城市，位置后标“（经中转）”；多人同时经同一中转路由、无法归属到人时，来源列在下方“中转入口来源（未归属）”里；采集未覆盖时退回标“经中转”。城市由本地离线库定位；运营商移动网络段多为省级出口、只能定到省时显示省份并标“运营商出口”。自家客户端的设备平台在上面“自家客户端设备”区，两边分开统计、不混算。", "tut": "subscription"},
+  "h207": {"title": "审计规则覆盖范围与盲区", "body": "规则只下发启用规则到全部后端节点，由 agent 在落地节点对目标域名匹配拦截。直连（A）、中转（B）、上游（C）三条链路最终都在落地节点出站，三条都在同一处拦截。改完约 60 秒生效（agent 每 60 秒拉一次配置）。节点 agent 须 0.1.21 及以上；旧 agent 忽略规则、其余功能照常，先升级 agent 再启用规则。盲区：纯 IP 访问、客户端不带域名时没有域名可匹配，规则不生效；BT 协议特征、SPAM 端口类流量同样不带域名，本功能做不了。预置六条默认禁用，点一键启用即可；前三条为默认审计站点，后三条为常见类别自写规则。预置被删后不会自动恢复，教程页节点与入站选项卡里有六条可复制的规则文本块，照着逐项填回即可。", "tut": "nodes"},
+  "h208": {"title": "审计规则类型与匹配内容", "body": "域名后缀：填完整域名，例如 example.com，该域名及其全部子域名（www.example.com、a.b.example.com）都会被拦截；不要带协议、端口或路径，*.example.com 会自动按 example.com 处理。正则：对目标域名做正则匹配，Go regexp 语法，例如 (.*\\.)?example\\.com 匹配 example.com 及其子域名；保存时服务端会校验能否编译，匹配空域名的正则（会拦截全部域名）会被拒绝。pattern 最多 512 字符，规则总数最多 200 条。", "tut": "nodes"},
+  "h209": {"title": "审计规则名称与描述", "body": "名称必填、最多 64 字，用来在列表与节点日志里认规则；描述选填、最多 200 字，写清这条规则拦什么、为什么拦，方便日后维护。名称与描述不参与匹配，改名不影响拦截效果。", "tut": "nodes"},
 };
+
 function showInfoNote(id) {
   const n = INFO_NOTES[id];
   if (!n) return;
@@ -6350,6 +6358,10 @@ function initSettings() {
   wireListSearch('#online-stats-search', (q) => { onlineStatsSearch = q; onlineStatsPage = 1; renderOnlineStats(); });
   on('#online-stats-filter', 'change', (e) => { onlineStatsFilter = e.target.value; onlineStatsPage = 1; renderOnlineStats(); });
   on('#online-stats-sort', 'change', (e) => { onlineStatsSort = e.target.value; onlineStatsPage = 1; renderOnlineStats(); });
+  // v1.4.112：审计规则页搜索/筛选/新增，改动都回到第 1 页防空页。
+  wireListSearch('#audit-rules-search', (q) => { auditRulesSearch = q; auditRulesPage = 1; renderAuditRules(); });
+  on('#audit-rules-filter', 'change', (e) => { auditRulesFilter = e.target.value; auditRulesPage = 1; renderAuditRules(); });
+  on('#audit-rules-add', 'click', () => openAuditRuleModal(null));
   wireListSearch('#audit-search', (q) => { auditSearch = q; auditPage = 1; loadAudit(); });
   wireListSearch('#sched-backup-search', (q) => { schedBackupSearch = q; schedBackupPage = 1; loadSchedBackups(); });
   // v1.4.27：通用订阅卡片已撤，通用订阅的复制/二维码/模式绑定一并撤掉；
@@ -9311,6 +9323,140 @@ function renderOnlineStats() {
     if (u) openUserConnections(u, serverNow);
   }));
   if (pg.totalPages > 1 || pg.total > 10) wirePager(wrap, 'onlinestats', pg.cur, pg.totalPages, (p) => { onlineStatsPage = p; renderOnlineStats(); });
+}
+// ---------- 审计规则独立页（v1.4.112） ----------
+// 全局域名拦截规则：列表＋搜索＋状态筛选＋分页，新增/编辑走
+// 统一弹窗，启停开关即时保存，删除二次确认，预置规则一键启用。
+// 只下发启用规则到全部节点，约 60 秒生效，需 agent 0.1.21+；
+// 覆盖范围与盲区见感叹号 h207。
+let auditRulesCache = null;
+let auditRulesPage = 1, auditRulesSearch = '', auditRulesFilter = 'all';
+async function loadAuditRules() {
+  const wrap = $('#audit-rules-body');
+  if (!wrap) return;
+  try {
+    auditRulesCache = await api('/api/v1/audit-rules');
+    renderAuditRules();
+  } catch (e) { wrap.innerHTML = '<div class="error-box">加载失败：' + esc(e.message) + '</div>'; }
+}
+function auditRuleKindLabel(kind) { return kind === 'regexp' ? '正则' : '域名后缀'; }
+function renderAuditRules() {
+  const wrap = $('#audit-rules-body');
+  if (!wrap || !auditRulesCache) return;
+  const rules = auditRulesCache.rules || [];
+  const summary = '<p class="muted small">共 ' + rules.length + ' 条，已启用 ' + (auditRulesCache.enabled_count || 0) +
+    ' 条（上限 ' + (auditRulesCache.max_rules || 200) + ' 条）。只下发启用规则，改完约 60 秒生效；节点 agent 须 ' +
+    esc(auditRulesCache.agent_min_version || '0.1.21') + ' 及以上，旧 agent 忽略规则。</p>';
+  if (!rules.length) {
+    wrap.innerHTML = summary + '<p class="muted small" style="margin-top:12px">还没有审计规则，点「新增规则」添加，或到教程页复制预置规则文本照着填。</p>';
+    return;
+  }
+  let filtered = rules.filter((r) => matchSubText(auditRulesSearch, [r.name, r.description, r.pattern, auditRuleKindLabel(r.kind)]));
+  if (auditRulesFilter === 'enabled') filtered = filtered.filter((r) => r.enabled);
+  else if (auditRulesFilter === 'disabled') filtered = filtered.filter((r) => !r.enabled);
+  else if (auditRulesFilter === 'preset') filtered = filtered.filter((r) => r.preset);
+  if (!filtered.length) {
+    wrap.innerHTML = summary + '<p class="muted small" style="margin-top:12px">没有匹配的规则，换个关键词或状态筛选试试。</p>';
+    return;
+  }
+  const pg = paginate(filtered, auditRulesPage);
+  auditRulesPage = pg.cur;
+  wrap.innerHTML = summary +
+    '<div class="card" style="margin-top:12px"><div class="table-wrap"><table><thead><tr><th>序号</th><th>名称</th><th>类型</th><th>匹配内容</th><th>启用</th><th>操作</th></tr></thead><tbody>' +
+    pg.slice.map((r, i) => '<tr><td>' + ((pg.cur - 1) * pg.per + i + 1) + '</td>' +
+      '<td>' + esc(r.name || '') + (r.preset ? ' <span class="badge blue">预置</span>' : '') +
+      (r.description ? '<br><span class="small muted">' + esc(r.description) + '</span>' : '') + '</td>' +
+      '<td>' + esc(auditRuleKindLabel(r.kind)) + '</td>' +
+      '<td class="mono" style="word-break:break-all">' + esc(r.pattern || '') + '</td>' +
+      '<td><label class="checkbox-row" style="margin:0"><input type="checkbox" data-audit-rule-toggle="' + esc(r.id) + '"' + (r.enabled ? ' checked' : '') + ' aria-label="启用规则 ' + esc(r.name || '') + '"><span>' + (r.enabled ? '已启用' : '未启用') + '</span></label></td>' +
+      '<td><div class="btn-row">' +
+      (r.preset && !r.enabled ? '<button class="btn sm" type="button" data-audit-rule-enable="' + esc(r.id) + '">一键启用</button>' : '') +
+      '<button class="btn secondary sm" type="button" data-audit-rule-edit="' + esc(r.id) + '">编辑</button>' +
+      '<button class="btn secondary sm" type="button" data-audit-rule-delete="' + esc(r.id) + '">删除</button>' +
+      '</div></td></tr>').join('') +
+    '</tbody></table></div>' +
+    pagerHtml(pg.total, pg.cur, pg.totalPages, 'auditrules') + '</div>';
+  wrap.querySelectorAll('[data-audit-rule-toggle]').forEach((cb) => cb.addEventListener('change', async () => {
+    const rule = rules.find((x) => x.id === cb.getAttribute('data-audit-rule-toggle'));
+    await setAuditRuleEnabled(cb.getAttribute('data-audit-rule-toggle'), cb.checked, rule ? rule.name : '');
+  }));
+  wrap.querySelectorAll('[data-audit-rule-enable]').forEach((btn) => btn.addEventListener('click', async () => {
+    const rule = rules.find((x) => x.id === btn.getAttribute('data-audit-rule-enable'));
+    await setAuditRuleEnabled(btn.getAttribute('data-audit-rule-enable'), true, rule ? rule.name : '');
+  }));
+  wrap.querySelectorAll('[data-audit-rule-edit]').forEach((btn) => btn.addEventListener('click', () => {
+    const rule = rules.find((x) => x.id === btn.getAttribute('data-audit-rule-edit'));
+    if (rule) openAuditRuleModal(rule);
+  }));
+  wrap.querySelectorAll('[data-audit-rule-delete]').forEach((btn) => btn.addEventListener('click', async () => {
+    const rule = rules.find((x) => x.id === btn.getAttribute('data-audit-rule-delete'));
+    if (rule) await deleteAuditRule(rule);
+  }));
+  if (pg.totalPages > 1 || pg.total > 10) wirePager(wrap, 'auditrules', pg.cur, pg.totalPages, (p) => { auditRulesPage = p; renderAuditRules(); });
+}
+async function setAuditRuleEnabled(id, enabled, name) {
+  try {
+    await api('/api/v1/audit-rules/' + encodeURIComponent(id) + '/enabled', { method: 'PUT', body: JSON.stringify({ enabled: !!enabled }) });
+    toast((enabled ? '已启用' : '已停用') + '审计规则「' + name + '」，约 60 秒后在各节点生效（需 agent 0.1.21+）', 'ok');
+  } catch (e) { toast('保存失败：' + e.message, 'err'); }
+  loadAuditRules();
+}
+async function deleteAuditRule(rule) {
+  const ok = await confirmModal('删除审计规则',
+    '<p>确定删除审计规则「' + esc(rule.name || '') + '」吗？删除后各节点约 60 秒内不再按这条规则拦截。' +
+    (rule.preset ? '这是预置规则，删除后不会自动恢复；教程页节点与入站选项卡里有可复制的规则文本，可照着重新添加。' : '') + '</p>',
+    '删除', true);
+  if (!ok) return;
+  try {
+    await api('/api/v1/audit-rules/' + encodeURIComponent(rule.id), { method: 'DELETE' });
+    toast('已删除审计规则「' + (rule.name || '') + '」', 'ok');
+  } catch (e) { toast('删除失败：' + e.message, 'err'); }
+  loadAuditRules();
+}
+function openAuditRuleModal(rule) {
+  const editing = !!rule;
+  const r = rule || { name: '', description: '', kind: 'domain', pattern: '', enabled: true };
+  const m = openModal('<h2>' + (editing ? '编辑审计规则' : '新增审计规则') + '</h2>' +
+    '<div><label for="audit-rule-name">名称 <button type="button" class="info-btn" data-info="h209" aria-label="查看说明">!</button><span class="hint" hidden>必填，最多 64 字</span></label>' +
+    '<input id="audit-rule-name" value="' + esc(r.name || '') + '" maxlength="64" placeholder="例如：拦截 example.com 相关域名"></div>' +
+    '<div><label for="audit-rule-desc">描述 <button type="button" class="info-btn" data-info="h209" aria-label="查看说明">!</button><span class="hint" hidden>选填，最多 200 字</span></label>' +
+    '<input id="audit-rule-desc" value="' + esc(r.description || '') + '" maxlength="200" placeholder="选填：写清拦什么、为什么拦"></div>' +
+    '<div><label for="audit-rule-kind">类型 <button type="button" class="info-btn" data-info="h208" aria-label="查看说明">!</button><span class="hint" hidden>域名后缀拦该域名及全部子域名；正则对目标域名做正则匹配</span></label>' +
+    '<select id="audit-rule-kind"><option value="domain"' + (r.kind !== 'regexp' ? ' selected' : '') + '>域名后缀</option>' +
+    '<option value="regexp"' + (r.kind === 'regexp' ? ' selected' : '') + '>正则</option></select></div>' +
+    '<div><label for="audit-rule-pattern">匹配内容 <button type="button" class="info-btn" data-info="h208" aria-label="查看说明">!</button><span class="hint" hidden>域名填 example.com；正则填 (.*\\.)?example\\.com；最多 512 字符</span></label>' +
+    '<textarea id="audit-rule-pattern" rows="3" maxlength="512" placeholder="example.com">' + esc(r.pattern || '') + '</textarea></div>' +
+    '<div class="checkbox-row"><input id="audit-rule-enabled" type="checkbox"' + (r.enabled ? ' checked' : '') + '>' +
+    '<label for="audit-rule-enabled" style="margin:0;font-weight:400">启用这条规则</label></div>' +
+    '<p class="small muted">只下发启用规则到全部节点，约 60 秒生效；节点 agent 须 0.1.21 及以上。</p>' +
+    '<div class="btn-row"><button class="btn" id="audit-rule-save" type="button">保存</button>' +
+    '<button class="btn secondary" type="button" data-modal-close>取消</button></div>');
+  if (!m) return;
+  const kindSel = $('#audit-rule-kind', m);
+  const patternInp = $('#audit-rule-pattern', m);
+  const syncPlaceholder = () => {
+    patternInp.placeholder = kindSel.value === 'regexp' ? '(.*\\.)?example\\.com' : 'example.com';
+  };
+  kindSel.addEventListener('change', syncPlaceholder);
+  syncPlaceholder();
+  onIn(m, '#audit-rule-save', 'click', async () => {
+    const body = {
+      name: $('#audit-rule-name', m).value.trim(),
+      description: $('#audit-rule-desc', m).value.trim(),
+      kind: kindSel.value,
+      pattern: patternInp.value.trim(),
+      enabled: $('#audit-rule-enabled', m).checked,
+    };
+    if (!body.name) { toast('请填规则名称', 'err'); return; }
+    if (!body.pattern) { toast(body.kind === 'regexp' ? '请填正则表达式，例如 (.*\\.)?example\\.com' : '请填要拦截的域名，例如 example.com', 'err'); return; }
+    try {
+      if (editing) await api('/api/v1/audit-rules/' + encodeURIComponent(rule.id), { method: 'PUT', body: JSON.stringify(body) });
+      else await apiPost('/api/v1/audit-rules', body);
+      closeModal();
+      toast('审计规则已保存，约 60 秒后在各节点生效（需 agent 0.1.21+）', 'ok');
+      loadAuditRules();
+    } catch (e) { toast('保存失败：' + e.message, 'err'); }
+  });
 }
 // 轮换一个订阅用户的链接（不含确认框，确认由调用方做）：旧链接立即失效，
 // 新链接显示在订阅用户卡片里，随时能复制。

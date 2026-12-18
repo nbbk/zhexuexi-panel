@@ -670,6 +670,11 @@ func (s *Server) exportData() map[string]any {
 		// 公告（v1.4.29）：随整机配置一起导出/导入（与 sub_groups 同款
 		// 顶级字段口径）；手动导出与定时备份都带。
 		"announcements": s.cfg.Announcements,
+		// 审计规则（v1.4.112）：随整机配置一起导出/导入（与
+		// announcements 同款顶级字段口径）；种子标记一并导出，
+		// 恢复后预置规则删了也不会自动恢复。手动导出与定时
+		// 备份都带。
+		"audit_rules": s.cfg.AuditRules, "audit_rules_seeded": s.cfg.AuditRulesSeeded,
 		// 远程配置（v1.4.29）：已签名信封原文随整机配置一起导出/导入
 		// （与 announcements 同款顶级字段口径）；手动导出与定时备份
 		// 都带。信封是公开内容（客户端验签用），进备份文件无妨。
@@ -780,6 +785,10 @@ type importPayload struct {
 	Plans         []planBackup         `json:"plans"`
 	SubGroups     []SubGroup           `json:"sub_groups"`
 	Announcements []Announcement       `json:"announcements"`
+	// 审计规则（v1.4.112）：指针区分“备份里没有”（老备份，不动）
+	// 与“备份里是空表”（整体恢复为空）；种子标记同理。
+	AuditRules       *[]AuditRule `json:"audit_rules"`
+	AuditRulesSeeded *bool        `json:"audit_rules_seeded"`
 	// ClientConfigJSON 远程配置信封原文（v1.4.29）：指针 = “文件里有
 	// 才恢复，没有不动”（空字符串也是合法值，表示“已撤下”，不能用
 	// 零值判断）；恢复时不校验内容（备份是本面板自己导出的，发布时
@@ -1101,6 +1110,19 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 	// 与 sub_groups 同款口径）；恢复时不校验内容（备份是本面板自己导出的）。
 	if p.Announcements != nil {
 		s.cfg.Announcements = p.Announcements
+		cfgChanged = true
+	}
+	// 审计规则（v1.4.112）：备份里有就整体恢复（老备份没有这一项
+	// 时不动，与 announcements 同款口径）；恢复时不校验内容
+	// （备份是本面板自己导出的）。规则内容变了，cfgChanged
+	// 落盘后统一 bump 全部节点配置版本（见下方）。
+	if p.AuditRules != nil {
+		s.cfg.AuditRules = *p.AuditRules
+		if p.AuditRulesSeeded != nil {
+			s.cfg.AuditRulesSeeded = *p.AuditRulesSeeded
+		} else {
+			s.cfg.AuditRulesSeeded = true
+		}
 		cfgChanged = true
 	}
 	// 远程配置（v1.4.29）：备份里有就整体恢复（老备份没有这一项时不动，
@@ -1560,6 +1582,18 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 	}
 	if cfgChanged {
 		_ = s.saveConfig()
+	}
+	// 审计规则随备份恢复后 bump 全部节点（v1.4.112）：规则内容
+	// 可能变了，agent 下次拉取拿到恢复后的规则。
+	if p.AuditRules != nil {
+		s.nodes.mu.Lock()
+		for _, node := range s.nodes.data.Nodes {
+			if node != nil {
+				s.nodes.bumpNodeConfigVersionLocked(node)
+			}
+		}
+		_ = s.nodes.saveLocked()
+		s.nodes.mu.Unlock()
 	}
 	// 按人转发对齐（v1.3.29）：先清掉 config.toml 里恢复出来的无主按人段
 	// （applyUserForwards/reconcile 都删不掉它们），再按恢复后的订阅限流

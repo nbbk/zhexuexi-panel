@@ -903,6 +903,10 @@ type nodeBackendConfigDoc struct {
 	// 端口跳跃全局默认段（v1.4.76，②）：指针＋omitempty；面板恒下发，
 	// 入站没单独填 HopPorts 时 agent 用这个；老 agent 不认直接忽略。
 	HopPorts *string `json:"hop_ports,omitempty"`
+	// 审计规则（v1.4.112）：只下发启用规则，无启用规则时不填
+	// （omitempty，响应体里也不出现该键）；老 agent 忽略未知
+	// 字段，agent 0.1.21 起在落地节点按规则拦截目标域名。
+	AuditRules []nodeAuditRuleDoc `json:"audit_rules,omitempty"`
 }
 
 // configETag 配置文档的强 ETag：版本＋内容哈希。
@@ -1729,6 +1733,11 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 	// Inbounds 数组里每条入站的 hop_ports 字段上。
 	hp := s.hopPortsSettings()
 	doc.HopPorts = &hp
+	// v1.4.112：审计规则随配置文档下发（只下发启用规则）；同样
+	// 填在算 ETag 之前，规则一变 ETag 就变，agent 下次拉取必回
+	// 200。无启用规则时为 nil，响应体里省略 audit_rules 键
+	// （见下方手拼 map 的条件添加，1.4.53 漏发 upstream 同款坑）。
+	doc.AuditRules = s.enabledAuditRuleDocs()
 	etag := configETag(doc)
 	// 拉配置即心跳：更新最后在线时间与 agent 版本（请求头带的）。
 	node.LastSeen = time.Now().Unix()
@@ -1742,7 +1751,7 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 		w.WriteHeader(http.StatusNotModified)
 		return
 	}
-	writeJSON(w, 200, okResp(map[string]any{
+	resp := map[string]any{
 		"node_id": nodeID, "config_version": doc.ConfigVersion, "etag": etag,
 		"deleted": false, "inbounds": doc.Inbounds, "users": doc.Users, "certs": doc.Certs,
 		// v1.4.53：upstream 与 agent_upgrade 必须进响应体——之前手拼 map 漏了
@@ -1753,5 +1762,11 @@ func (s *Server) handleNodeBackendConfig(w http.ResponseWriter, r *http.Request,
 		"watchdog_enabled": doc.WatchdogEnabled, "watchdog_threshold_percent": doc.WatchdogThresholdPercent, "watchdog_consecutive": doc.WatchdogConsecutive,
 		// v1.4.76，②：端口跳跃全局默认段同样必须进响应体（同款坑）。
 		"hop_ports": doc.HopPorts,
-	}))
+	}
+	// v1.4.112：audit_rules 只在有启用规则时进响应体（与配置
+	// 文档 omitempty 口径一致，老 agent 忽略未知字段）。
+	if len(doc.AuditRules) > 0 {
+		resp["audit_rules"] = doc.AuditRules
+	}
+	writeJSON(w, 200, okResp(resp))
 }
