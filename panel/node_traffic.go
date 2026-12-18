@@ -136,6 +136,14 @@ type nodeTrafficReport struct {
 	// json.RawMessage 单独解码：字段畸形时整段丢弃，流量
 	// 记账与健康上报不受影响；老 agent 不带该字段照常。
 	Connections json.RawMessage `json:"connections,omitempty"`
+	// 审计命中（v1.4.113，agent 随 60 秒上报带 audit_hits，
+	// 元素 {user_key, rule_name, domain, count,
+	// first_seen_at, last_seen_at}，时间 unix 秒，user_key
+	// 可为空串=未归属）。与 connections 同款用
+	// json.RawMessage 单独解码：畸形整段丢弃，流量记账
+	// 不受影响；老 agent 不带该字段照常。重复窗口不重复
+	// 记（与流量去重同口径），见 audit_records.go。
+	AuditHits json.RawMessage `json:"audit_hits,omitempty"`
 }
 
 // ---------- 窗口去重表（落盘） ----------
@@ -535,6 +543,11 @@ func (s *Server) handleNodeBackendTraffic(w http.ResponseWriter, r *http.Request
 	// v1.4.108：第三方连接来源登记（状态类数据，重复窗口也
 	// 更新；畸形整段丢弃，不影响上面的流量记账）。
 	s.ingestNodeConnections(req.Connections, node, time.Now())
+	// v1.4.113：审计命中登记（事件类数据，重复窗口不重复
+	// 记；畸形整段丢弃，不影响上面的流量记账）。
+	if !dup {
+		s.ingestNodeAuditHits(req.AuditHits, node, time.Now())
+	}
 	acceptedWindows := 0
 	if !dup {
 		acceptedWindows = 1

@@ -23,3 +23,13 @@
 - 更新：下载新版 `qqwry.dat` 放进面板数据目录（与
   config.json 同目录）后重启面板，即覆盖内置库；
   外部库损坏自动回退内置库。
+
+## realm
+
+- 用途：中转机纯 TCP/UDP 转发二进制，由中转一键安装
+  （install.sh）下载安装到 `/usr/local/bin/realm`。
+- 版本：锁定 v2.9.6，安装包镜像在本仓库 Release 分发，
+  下载后按写死哈希表校验 SHA256。
+- 来源：https://github.com/zhboner/realm
+- 许可：MIT License，Copyright (c) 2020 zhboner；
+  镜像包附带许可全文文件。

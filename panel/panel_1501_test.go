@@ -43,20 +43,20 @@ import (
 // TestVersion1501 版本号与 VERSION 文件都是 1.4.102（1.4.101 的历史断言
 // 已随 1.4.102 改口径，锁当前版本）。
 func TestVersion1501(t *testing.T) {
-	if Version != "1.4.112" {
-		t.Fatalf("Version 应为 1.4.112，实际 %q", Version)
+	if Version != "1.4.113" {
+		t.Fatalf("Version 应为 1.4.113，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.112" {
-		t.Fatalf("VERSION 文件应为 1.4.112，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.113" {
+		t.Fatalf("VERSION 文件应为 1.4.113，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
-// TestChangelog1501 CHANGELOG 有 v1.4.112 一节（置顶，在 v1.4.111 之上），
-// 写明 1.4.112 的内容（审计规则、audit_rules、0.1.21）；v1.4.111 一节仍在下面，仍提 favicon、浏览器标签图标、128px（历史不动）；
+// TestChangelog1501 CHANGELOG 有 v1.4.113 一节（置顶，在 v1.4.113 之上），
+// 写明 1.4.113 的内容（realm、镜像、SHA256）；v1.4.112 一节仍在下面，仍提审计规则、audit_rules、0.1.21（历史不动）；v1.4.111 一节仍在下面，仍提 favicon、浏览器标签图标、128px（历史不动）；
 // v1.4.110 一节仍在下面，仍提双离线库互校、运营商出口、qqwry（历史不动）；v1.4.109 一节仍在下面，仍提中转入口、未归属、经中转（历史不动）；v1.4.108 一节仍在下面，仍提第三方连接、连接来源、经中转（历史不动）；v1.4.106 一节仍在下面，仍提设备、心跳、IP 定位（历史不动）；v1.4.104 一节仍在下面，仍提在线、离线、最近活跃（历史不动）；v1.4.107 一节仍在下面，仍提设备平台、平板、电视（历史不动）；v1.4.105 一节仍在下面，仍提在线统计、独立页面、今日活跃（历史不动）；v1.4.103 一节仍在下面，仍提弹窗选、新建、radio（历史不动）；v1.4.102 一节仍在下面，仍提七套主题、布局、液态玻璃（历史不动）；v1.4.101 一节仍在下面，仍提液态玻璃、置顶栏、弹簧（历史不动）。
 func TestChangelog1501(t *testing.T) {
 	b, err := os.ReadFile("../CHANGELOG.md")
@@ -64,20 +64,33 @@ func TestChangelog1501(t *testing.T) {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if !strings.Contains(s, "### v1.4.112") {
-		t.Fatal("CHANGELOG.md 里应有 ### v1.4.112 一节")
+	if !strings.Contains(s, "### v1.4.113") {
+		t.Fatal("CHANGELOG.md 里应有 ### v1.4.113 一节")
 	}
-	if strings.Index(s, "### v1.4.112") > strings.Index(s, "### v1.4.111") {
-		t.Fatal("CHANGELOG.md 里 v1.4.112 一节应在 v1.4.111 之上（置顶）")
+	if strings.Index(s, "### v1.4.113") > strings.Index(s, "### v1.4.112") {
+		t.Fatal("CHANGELOG.md 里 v1.4.113 一节应在 v1.4.113 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.112"):]
+	sec := s[strings.Index(s, "### v1.4.113"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"审计规则", "audit_rules", "0.1.21"} {
+	for _, want := range []string{"realm", "镜像", "SHA256"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.112 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.113 一节应提到：%s", want)
 		}
+	}
+	// v1.4.112 一节仍在下面，历史内容不动：仍提审计规则、audit_rules、0.1.21。
+	sec112 := s[strings.Index(s, "### v1.4.112"):]
+	if i := strings.Index(sec112[10:], "\n### v"); i >= 0 {
+		sec112 = sec112[:10+i]
+	}
+	for _, want := range []string{"审计规则", "audit_rules", "0.1.21"} {
+		if !strings.Contains(sec112, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.112 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.112") > strings.Index(s, "### v1.4.111") {
+		t.Fatal("CHANGELOG.md 里 v1.4.112 一节应在 v1.4.111 之上（历史）")
 	}
 	// v1.4.111 一节仍在下面，历史内容不动：仍提 favicon、浏览器标签图标、128px。
 	sec111 := s[strings.Index(s, "### v1.4.111"):]
@@ -245,7 +258,7 @@ func TestChangelog1501(t *testing.T) {
 	}
 }
 
-// TestTutorialVersion1501 仓库教程的版本现状句是 1.4.112，并提到液态玻璃、
+// TestTutorialVersion1501 仓库教程的版本现状句是 1.4.113，并提到液态玻璃、
 // 七套主题与置顶栏（TUTORIAL.md §1）；1.4.101 的“新建」菜单”说法已撤，
 // 教程里不应再拿它当界面说明。
 func TestTutorialVersion1501(t *testing.T) {
@@ -253,8 +266,8 @@ func TestTutorialVersion1501(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.112** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.112")
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.113** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.113")
 	}
 	for _, want := range []string{"液态玻璃", "七套主题", "置顶栏"} {
 		if !strings.Contains(string(tut), want) {

@@ -127,6 +127,10 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("PUT /api/v1/audit-rules/{id}", s.requireAuth(s.handleAuditRulesUpdate))
 	mux.HandleFunc("PUT /api/v1/audit-rules/{id}/enabled", s.requireAuth(s.handleAuditRulesEnabled))
 	mux.HandleFunc("DELETE /api/v1/audit-rules/{id}", s.requireAuth(s.handleAuditRulesDelete))
+	// 审计记录（v1.4.113）：命中审计规则的域名记录查询/清空（会话认证）。
+	mux.HandleFunc("GET /api/v1/audit-records", s.requireAuth(s.handleAuditRecordsList))
+	mux.HandleFunc("DELETE /api/v1/audit-records", s.requireAuth(s.handleAuditRecordsClear))
+	mux.HandleFunc("POST /api/v1/audit-records/clear", s.requireAuth(s.handleAuditRecordsClear))
 	// 远程配置（v1.4.29）：GET /client-config.json 公开拉取（免鉴权，只读，
 	// 原样返回管理员已签发的信封，面板不生成、不改内容、不验签），发布/撤下
 	// 走会话认证。

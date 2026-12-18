@@ -23,15 +23,15 @@ import (
 )
 
 func TestVersion1512(t *testing.T) {
-	if Version != "1.4.112" {
-		t.Fatalf("Version 应为 1.4.112，实际 %q", Version)
+	if Version != "1.4.113" {
+		t.Fatalf("Version 应为 1.4.113，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.112" {
-		t.Fatalf("VERSION 文件应为 1.4.112，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.113" {
+		t.Fatalf("VERSION 文件应为 1.4.113，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -41,24 +41,37 @@ func TestChangelog1512(t *testing.T) {
 		t.Fatalf("读 CHANGELOG 失败：%v", err)
 	}
 	s := string(b)
-	if strings.Index(s, "### v1.4.112") > strings.Index(s, "### v1.4.111") {
-		t.Fatal("CHANGELOG.md 里 v1.4.112 一节应在 v1.4.111 之上（置顶）")
+	if strings.Index(s, "### v1.4.113") > strings.Index(s, "### v1.4.112") {
+		t.Fatal("CHANGELOG.md 里 v1.4.113 一节应在 v1.4.113 之上（置顶）")
 	}
-	sec := s[strings.Index(s, "### v1.4.112"):]
+	sec := s[strings.Index(s, "### v1.4.113"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
 		sec = sec[:10+i]
 	}
-	for _, want := range []string{"审计规则", "audit_rules", "0.1.21", "预置", "一键启用", "纯 IP"} {
+	for _, want := range []string{"realm", "镜像", "SHA256"} {
 		if !strings.Contains(sec, want) {
-			t.Fatalf("CHANGELOG.md 的 v1.4.112 一节应提到：%s", want)
+			t.Fatalf("CHANGELOG.md 的 v1.4.113 一节应提到：%s", want)
 		}
+	}
+	// v1.4.112 一节仍在下面，历史内容不动：仍提审计规则、audit_rules、0.1.21。
+	sec112 := s[strings.Index(s, "### v1.4.112"):]
+	if i := strings.Index(sec112[10:], "\n### v"); i >= 0 {
+		sec112 = sec112[:10+i]
+	}
+	for _, want := range []string{"审计规则", "audit_rules", "0.1.21", "预置", "一键启用", "纯 IP"} {
+		if !strings.Contains(sec112, want) {
+			t.Fatalf("CHANGELOG.md 的 v1.4.112 一节应仍提到：%s", want)
+		}
+	}
+	if strings.Index(s, "### v1.4.112") > strings.Index(s, "### v1.4.111") {
+		t.Fatal("CHANGELOG.md 里 v1.4.112 一节应在 v1.4.111 之上（历史）")
 	}
 	tut, err := os.ReadFile("../TUTORIAL.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.112** 为准", "审计规则", "audit_rules", "0.1.21",
+		"面板版本现状以 **1.4.113** 为准", "审计规则", "audit_rules", "0.1.21",
 		"名称：Corel 软件联网检测域名拦截", "名称：QQ 管家域名拦截",
 		"类型：regexp", "example.com", "BT 协议", "SPAM",
 	} {

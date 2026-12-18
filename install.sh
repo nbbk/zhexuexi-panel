@@ -88,7 +88,9 @@ RELAY_MODE="${RELAY_MODE:-}"     # 转发模式：standard（标准）/door（�
 RELAY_ADDR="${RELAY_ADDR:-}"     # 任意门模式用的中转地址（IP 或域名）；没给就自动探测本机公网 IP
 DOOR_PORT_OVERRIDES="${DOOR_PORT_OVERRIDES:-}"  # 任意门转发端口覆盖："落地端口:转发端口"，逗号分隔，如 "443:30443"
 
-REALM_VERSION="${REALM_VERSION:-}"   # 可手动指定，如 REALM_VERSION=v2.9.6
+REALM_LOCKED_VERSION="v2.9.6"   # 锁定版：资产镜像在自家面板仓 Release，哈希表写死在 setup_realm_once 里
+REALM_VERSION="${REALM_VERSION:-$REALM_LOCKED_VERSION}"   # 默认锁定版；可手动指定其他版本（走上游下载、无哈希校验，见 setup_realm_once）
+REALM_MIRROR_BASE="${REALM_MIRROR_BASE:-https://github.com/nbbk/zhexuexi-panel/releases/download/v1.4.113}"   # 锁定版资产镜像地址（面板仓 Release）
 REPO_RAW="${REPO_RAW:-https://raw.githubusercontent.com/nbbk/zhexuexi-panel/main}"
 LANDING="${1:-${LANDING:-}}"
 PRESET="${2:-${PRESET:-}}"
@@ -1730,17 +1732,19 @@ setup_realm_once() { # 下载 realm；已存在且能跑就直接复用，不重
     aarch64|arm64) ASSET_ARCH="aarch64" ;;
     *) echo "不支持的架构：$ARCH（realm 只提供 x86_64 / aarch64 的 Linux 包）"; exit 1 ;;
   esac
-  if [ -z "$REALM_VERSION" ]; then
-    # 注意：pipefail 下 curl 失败会直接杀脚本（set -e），加 || true 让失败走下面的固定回退版本
-    REALM_VERSION="$(curl -fsSL --max-time 15 "https://api.github.com/repos/zhboner/realm/releases/latest" 2>/dev/null | grep -o '"tag_name": *"v[^"]*"' | head -1 | sed 's/.*"v/v/;s/"//' || true)"
-    if [ -z "$REALM_VERSION" ]; then
-      REALM_VERSION="v2.9.6"
-      echo "取 latest 失败，用固定回退版本 $REALM_VERSION（2026-08-30 发布，已核实直链可用）"
-    else
-      echo "最新版本：$REALM_VERSION"
-    fi
+  # 版本口径：默认锁定版从自家面板仓 Release 镜像下载并校验 SHA256，
+  # 不查上游 latest（上游删库/下架不影响新装中转机）。手动指定其他
+  # 版本保留作逃生口：走上游 zhboner/realm 下载、无哈希校验并明确
+  # 提示——哈希表只对锁定版成立，覆盖版没有可信哈希可比。
+  local _realm_base _realm_verify
+  if [ "$REALM_VERSION" = "$REALM_LOCKED_VERSION" ]; then
+    _realm_base="$REALM_MIRROR_BASE"
+    _realm_verify=1
+    echo "realm 锁定版本：$REALM_VERSION（自家镜像下载，SHA256 校验）"
   else
-    echo "指定版本：$REALM_VERSION"
+    _realm_base="https://github.com/zhboner/realm/releases/download/${REALM_VERSION}"
+    _realm_verify=0
+    echo "指定版本：$REALM_VERSION（非锁定版，走上游下载，无 SHA256 校验）"
   fi
 
   TMPDIR_RELM="$(mktemp -d)"
@@ -1749,19 +1753,45 @@ setup_realm_once() { # 下载 realm；已存在且能跑就直接复用，不重
   CANDIDATES="realm-${ASSET_ARCH}-unknown-linux-gnu.tar.gz realm-${ASSET_ARCH}-unknown-linux-gnu-glibc2.28.tar.gz"
   [ "$ASSET_ARCH" = "x86_64" ] && CANDIDATES="$CANDIDATES realm-x86_64-unknown-linux-musl.tar.gz"
   for _asset in $CANDIDATES; do
-    _url="https://github.com/zhboner/realm/releases/download/${REALM_VERSION}/${_asset}"
+    _url="${_realm_base}/${_asset}"
     echo "下载 $_asset ..."
-    if curl -fsSL --max-time 60 -o "$TMPDIR_RELM/realm.tar.gz" "$_url" 2>/dev/null \
-       && tar xzf "$TMPDIR_RELM/realm.tar.gz" -C "$TMPDIR_RELM" 2>/dev/null \
+    rm -f "$TMPDIR_RELM/realm.tar.gz" "$TMPDIR_RELM/realm"
+    if ! curl -fsSL --max-time 60 -o "$TMPDIR_RELM/realm.tar.gz" "$_url" 2>/dev/null; then
+      echo "下载失败：$_asset，试下一个候选。"
+      continue
+    fi
+    if [ "$_realm_verify" = "1" ]; then
+      # 锁定版 v2.9.6 各候选资产的 SHA256（镜像时算定，写死在这里）
+      local _expect=""
+      case "$_asset" in
+        realm-x86_64-unknown-linux-gnu.tar.gz) _expect="b9efc8ccbab5c9f0602ab5ba0a2e00311e7b773944533a8373c00811fb6a1a6b" ;;
+        realm-x86_64-unknown-linux-gnu-glibc2.28.tar.gz) _expect="a85652b940fa23bf08fd29582e33e87ea9c940a71bcc7d21df9c0bd03f351149" ;;
+        realm-x86_64-unknown-linux-musl.tar.gz) _expect="b1cc335547bea8bb2a88178bef12ec7f2363e36200e7ea1d4e1e67627929bf65" ;;
+        realm-aarch64-unknown-linux-gnu.tar.gz) _expect="4b6c059df67a3161369df3133e5ea9e4bd266185c634ccc8990cd5bb8d271786" ;;
+        realm-aarch64-unknown-linux-gnu-glibc2.28.tar.gz) _expect="0e277d58df7a9ee9eaca1277223b54b29b1af27a1fad04ae83c7b938d451c5f8" ;;
+      esac
+      if command -v sha256sum >/dev/null 2>&1; then
+        local _actual
+        _actual="$(sha256sum "$TMPDIR_RELM/realm.tar.gz" | awk '{print $1}')"
+        if [ -z "$_expect" ] || [ "$_actual" != "$_expect" ]; then
+          echo "SHA256 校验失败：$_asset（期望 ${_expect:-无}，实际 ${_actual:-无}），不用这个包，试下一个候选。"
+          continue
+        fi
+        echo "SHA256 校验通过：$_asset"
+      else
+        echo "本机没有 sha256sum，跳过 SHA256 校验（$_asset）。"
+      fi
+    fi
+    if tar xzf "$TMPDIR_RELM/realm.tar.gz" -C "$TMPDIR_RELM" 2>/dev/null \
        && [ -x "$TMPDIR_RELM/realm" ] \
        && "$TMPDIR_RELM/realm" --version >/dev/null 2>&1; then
       REALM_BIN="$TMPDIR_RELM/realm"
       echo "realm 可用：$("$TMPDIR_RELM/realm" --version 2>/dev/null || echo "$REALM_VERSION / $_asset")"
       break
     fi
-    rm -f "$TMPDIR_RELM/realm.tar.gz" "$TMPDIR_RELM/realm"
+    echo "解压或运行校验失败：$_asset，试下一个候选。"
   done
-  [ -n "$REALM_BIN" ] || { echo "realm 下载/解压失败：请检查本机能否访问 github.com，或手动下载后重跑"; exit 1; }
+  [ -n "$REALM_BIN" ] || { echo "realm 下载/校验/解压全部失败：候选包都不可用。请检查本机能否访问 github.com；锁定版资产在自家面板仓 Release（$REALM_MIRROR_BASE），也可手动下载 realm 放到 /usr/local/bin/realm 后重跑"; exit 1; }
 
   if [ "$DRY_RUN" != "1" ]; then
     install -m 755 "$REALM_BIN" /usr/local/bin/realm

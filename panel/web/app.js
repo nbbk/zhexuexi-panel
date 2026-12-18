@@ -3798,6 +3798,7 @@ const INFO_NOTES = {
   "h207": {"title": "审计规则覆盖范围与盲区", "body": "规则只下发启用规则到全部后端节点，由 agent 在落地节点对目标域名匹配拦截。直连（A）、中转（B）、上游（C）三条链路最终都在落地节点出站，三条都在同一处拦截。改完约 60 秒生效（agent 每 60 秒拉一次配置）。节点 agent 须 0.1.21 及以上；旧 agent 忽略规则、其余功能照常，先升级 agent 再启用规则。盲区：纯 IP 访问、客户端不带域名时没有域名可匹配，规则不生效；BT 协议特征、SPAM 端口类流量同样不带域名，本功能做不了。预置六条默认禁用，点一键启用即可；前三条为默认审计站点，后三条为常见类别自写规则。预置被删后不会自动恢复，教程页节点与入站选项卡里有六条可复制的规则文本块，照着逐项填回即可。", "tut": "nodes"},
   "h208": {"title": "审计规则类型与匹配内容", "body": "域名后缀：填完整域名，例如 example.com，该域名及其全部子域名（www.example.com、a.b.example.com）都会被拦截；不要带协议、端口或路径，*.example.com 会自动按 example.com 处理。正则：对目标域名做正则匹配，Go regexp 语法，例如 (.*\\.)?example\\.com 匹配 example.com 及其子域名；保存时服务端会校验能否编译，匹配空域名的正则（会拦截全部域名）会被拒绝。pattern 最多 512 字符，规则总数最多 200 条。", "tut": "nodes"},
   "h209": {"title": "审计规则名称与描述", "body": "名称必填、最多 64 字，用来在列表与节点日志里认规则；描述选填、最多 200 字，写清这条规则拦什么、为什么拦，方便日后维护。名称与描述不参与匹配，改名不影响拦截效果。", "tut": "nodes"},
+  "h210": {"title": "审计记录保留策略", "body": "只记录命中审计规则的域名，普通访问不记录。每条记录含用户、节点、规则、域名、命中次数与首次/末次时间，由节点随约 60 秒一次的流量上报带回。保留最近 5000 条，超出滚动淘汰最旧，记录文件大小另有上限防爆盘；单次上报条数与单条字段长度都有截断。标「未归属」表示这次命中无法归属到具体用户（例如节点未能识别连接所属用户），记录仍保留供排查，不会记到其他人名下。清空记录会删掉全部已保留记录且无法恢复，不影响审计规则本身与后续记录。", "tut": "nodes"},
 };
 
 function showInfoNote(id) {
@@ -6362,6 +6363,10 @@ function initSettings() {
   wireListSearch('#audit-rules-search', (q) => { auditRulesSearch = q; auditRulesPage = 1; renderAuditRules(); });
   on('#audit-rules-filter', 'change', (e) => { auditRulesFilter = e.target.value; auditRulesPage = 1; renderAuditRules(); });
   on('#audit-rules-add', 'click', () => openAuditRuleModal(null));
+  // v1.4.113：审计记录搜索/排序/清空，改动都回到第 1 页防空页。
+  wireListSearch('#audit-records-search', (q) => { auditRecordsSearch = q; auditRecordsPage = 1; loadAuditRecords(); });
+  on('#audit-records-sort', 'change', (e) => { auditRecordsSort = e.target.value; auditRecordsPage = 1; loadAuditRecords(); });
+  on('#audit-records-clear', 'click', () => clearAuditRecords());
   wireListSearch('#audit-search', (q) => { auditSearch = q; auditPage = 1; loadAudit(); });
   wireListSearch('#sched-backup-search', (q) => { schedBackupSearch = q; schedBackupPage = 1; loadSchedBackups(); });
   // v1.4.27：通用订阅卡片已撤，通用订阅的复制/二维码/模式绑定一并撤掉；
@@ -9334,6 +9339,7 @@ let auditRulesPage = 1, auditRulesSearch = '', auditRulesFilter = 'all';
 async function loadAuditRules() {
   const wrap = $('#audit-rules-body');
   if (!wrap) return;
+  loadAuditRecords(); // v1.4.113：审计记录区与规则列表同页加载，互不阻塞
   try {
     auditRulesCache = await api('/api/v1/audit-rules');
     renderAuditRules();
@@ -9412,6 +9418,66 @@ async function deleteAuditRule(rule) {
     toast('已删除审计规则「' + (rule.name || '') + '」', 'ok');
   } catch (e) { toast('删除失败：' + e.message, 'err'); }
   loadAuditRules();
+}
+// ---------- 审计记录（v1.4.113，审计规则页下方） ----------
+// 只记命中审计规则的域名；服务端分页/搜索/排序（与审计日志
+// 同口径），保留最近 5000 条滚动淘汰，未归属含义见感叹号 h210。
+let auditRecordsPage = 1, auditRecordsSearch = '', auditRecordsSort = 'time_desc';
+let auditRecordsPageSize = storedPageSize();
+function auditRecordTime(ts) {
+  if (!ts) return '—';
+  return fmtDate(new Date(ts * 1000).toISOString());
+}
+async function loadAuditRecords(page) {
+  if (page) auditRecordsPage = page;
+  const wrap = $('#audit-records-body');
+  if (!wrap) return;
+  try {
+    const q = auditRecordsSearch || '';
+    const r = await api('/api/v1/audit-records?page=' + auditRecordsPage + '&page_size=' + auditRecordsPageSize +
+      '&sort=' + encodeURIComponent(auditRecordsSort) + (q ? '&q=' + encodeURIComponent(q) : ''));
+    const records = r.records || [];
+    const total = r.total || 0, totalPages = r.total_pages || 0, cur = r.page || auditRecordsPage;
+    auditRecordsPage = cur;
+    const summary = '<p class="muted small">共 ' + total + ' 条' +
+      (q ? '（已保留 ' + (r.retained_total || 0) + ' 条）' : '') +
+      '，保留最近 ' + (r.max_records || 5000) + ' 条滚动淘汰最旧。</p>';
+    if (!total) {
+      wrap.innerHTML = summary + '<p class="muted small" style="margin-top:12px">' +
+        (q ? '没有匹配的审计记录，换个关键词试试。' : '暂无审计记录。启用审计规则后，命中规则域名的连接会记在这里；普通访问不记录。') + '</p>';
+      return;
+    }
+    let html = summary +
+      '<div class="card" style="margin-top:12px"><div class="table-wrap"><table><thead><tr><th>ID</th><th>用户</th><th>节点</th><th>规则</th><th>域名</th><th>次数</th><th>时间</th></tr></thead><tbody>' +
+      records.map((rec) => '<tr><td>' + esc(rec.id) + '</td>' +
+        '<td>' + (rec.unattributed ? '<span class="badge grey">未归属</span>' : esc(rec.user_name || '')) + '</td>' +
+        '<td>' + esc(rec.node_name || ('节点 ' + rec.node_id)) + '</td>' +
+        '<td>' + esc(rec.rule_name || '—') + '</td>' +
+        '<td class="mono" style="word-break:break-all">' + esc(rec.domain || '') + '</td>' +
+        '<td>' + esc(rec.count) + '</td>' +
+        '<td>' + esc(auditRecordTime(rec.last_seen_at)) +
+        (rec.first_seen_at && rec.first_seen_at !== rec.last_seen_at
+          ? '<br><span class="small muted">首次 ' + esc(auditRecordTime(rec.first_seen_at)) + '</span>' : '') +
+        '</td></tr>').join('') +
+      '</tbody></table></div>' +
+      pagerHtml(total, cur, totalPages, 'auditrecords', { size: auditRecordsPageSize }) + '</div>';
+    wrap.innerHTML = html;
+    if (totalPages > 1 || total > 10) wirePager(wrap, 'auditrecords', cur, totalPages,
+      (p) => loadAuditRecords(p),
+      (v) => { auditRecordsPageSize = v; savePageSize(v); auditRecordsPage = 1; loadAuditRecords(); });
+  } catch (e) { wrap.innerHTML = '<div class="error-box">审计记录加载失败：' + esc(e.message) + '</div>'; }
+}
+async function clearAuditRecords() {
+  const ok = await confirmModal('清空审计记录',
+    '<p>确定清空全部审计记录吗？已保留的命中记录会全部删除，<b>清空后无法恢复</b>。审计规则本身不受影响，之后新的命中照常记录。</p>',
+    '清空记录', true);
+  if (!ok) return;
+  try {
+    const r = await api('/api/v1/audit-records', { method: 'DELETE' });
+    toast('已清空审计记录' + (r.cleared != null ? '（' + r.cleared + ' 条）' : ''), 'ok');
+  } catch (e) { toast('清空失败：' + e.message, 'err'); }
+  auditRecordsPage = 1;
+  loadAuditRecords();
 }
 function openAuditRuleModal(rule) {
   const editing = !!rule;

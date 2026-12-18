@@ -20,15 +20,15 @@ import (
 )
 
 func TestVersion1505(t *testing.T) {
-	if Version != "1.4.112" {
-		t.Fatalf("Version 应为 1.4.112，实际 %q", Version)
+	if Version != "1.4.113" {
+		t.Fatalf("Version 应为 1.4.113，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.112" {
-		t.Fatalf("VERSION 文件应为 1.4.112，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.113" {
+		t.Fatalf("VERSION 文件应为 1.4.113，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -73,8 +73,8 @@ func TestTutorial1505(t *testing.T) {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	s := string(tut)
-	if !strings.Contains(s, "面板版本现状以 **1.4.112** 为准") {
-		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.112")
+	if !strings.Contains(s, "面板版本现状以 **1.4.113** 为准") {
+		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.113")
 	}
 	for _, want := range []string{"在线统计", "今日活跃", "从未活跃", "管理面板与完整面板都有"} {
 		if !strings.Contains(s, want) {
