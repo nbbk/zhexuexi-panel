@@ -3786,7 +3786,7 @@ const INFO_NOTES = {
   "h195": {"title": "按节点", "body": "每个节点一行，直连和中转分开算。直连是节点上报的入站流量；中转是经这台节点中转的流量，只算有中转路由的节点。没有中转路由的节点，中转列显示\"—\"，是因为它没有中转流量。节点和入站的本期是各用户在本期里走这条节点／入站的用量之和（各用户的本期起止不一样，加总后不是同一个自然月）；本期分桶从这版上线起开始攒，刚升级后会小于真实值。中转本期里按路由端口采样的部分按自然月攒（路由端口是全部用户的混合流量，分不到各订阅的周期）。今日／近7天／累计三档是原始字节、不乘流量倍率；本期档是乘过倍率的折算用量，与用户表同口径。", "tut": null},
   "h196": {"title": "导入订阅", "body": "订阅链接由面板服务端代拉回来，浏览器直接拉会被跨域拦住。只接受公开 http(s) 链接，15 秒超时、2MB 上限，不碰内网地址；拉回来是登录页或验证页会报拉取到的不是订阅内容。粘贴内容与导入文件只在浏览器里解析，不上传；内容只在内存里过一遍。", "tut": null},
   "h197": {"title": "订阅信息", "body": "剩余流量与到期时间读自订阅的 subscription-userinfo 头；没有这条头就不显示。节点构成是这次读进来的节点数：可用、重复、失败。", "tut": null},
-  "h198": {"title": "节点列表", "body": "重复是指协议、服务器、端口、凭据全相同。连通性检测只证明端口开着、服务器在，不能证明账号密码对。解析失败的行标出来，好的照常用；未解析、原样导出的行导出时按原链接原样发出。", "tut": null},
+  "h198": {"title": "节点列表", "body": "重复是指协议、服务器、端口、凭据和连接参数（传输方式、路径、域名、流控、安全参数等）全相同，只有名字不同仍算重复；同服务器同凭据但路径等参数不同的节点不算重复。连通性检测只证明端口开着、服务器在，不能证明账号密码对。解析失败的行标出来，好的照常用；未解析、原样导出的行导出时按原链接原样发出。", "tut": null},
   "h199": {"title": "导出分发", "body": "节点保持原名导出，组名是订阅链接的域名。生成的订阅链接是现拼的、只含选中的节点；点记录这次分发时链接一并存入记录，删记录时链接跟着删。分出去的节点是别家机场的，可能违反那家机场的规定。", "tut": null},
   "h200": {"title": "分发记录", "body": "补发时点名字旁边的复制图标。删记录时链接跟着删。记录不写节点库、不进订阅。", "tut": null},
   "h201": {"title": "中转专用入站", "body": "勾上后这个入站只出中转链接、不出直连链接：订阅里的 A 链接不含它，B 链接才走它。端口留空自动分配（10000–60000，避开跳跃段与已占端口）。倍率默认 2×同协议普通入站，可改。XHTTP 入站不能勾（XHTTP 只作服务端 fallback）。建好后问要不要把指向同协议普通入站的路由改指过来。", "tut": "nodes"},
@@ -7321,6 +7321,21 @@ function scDetectFormat(content) {
 }
 function scUriDecode(s) { try { return decodeURIComponent(s || ''); } catch (e) { return s || ''; } }
 
+// 去重键归一化：对象按键排序递归序列化（数组保序），名字类字段由调用方剔除。
+function scStableKey(v) {
+  if (Array.isArray(v)) return '[' + v.map(scStableKey).join(',') + ']';
+  if (v && typeof v === 'object') {
+    return '{' + Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + scStableKey(v[k])).join(',') + '}';
+  }
+  return JSON.stringify(v == null ? '' : String(v));
+}
+function scQueryKey(params) {
+  const pairs = [];
+  params.forEach((value, key) => pairs.push([key, value]));
+  pairs.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0)));
+  return pairs.map((p) => encodeURIComponent(p[0]) + '=' + encodeURIComponent(p[1])).join('&');
+}
+
 // 解析单条节点链接（只取展示、去重、检测要的字段；导出时链接列表
 // 的行用原链接改名、Clash/sing-box 的行用字段重拼，见 scFinalLink；
 // VMess 例外：改名改 JSON 里 ps，不拼 #）。
@@ -7341,7 +7356,8 @@ function scParseLink(line) {
     if (!host || !port) return { error: '链接里没有地址或端口' };
     const node = {
       name: scUriDecode(u.hash.slice(1)), proto: scheme === 'hy2' ? 'hysteria2' : scheme === 'socks' ? 'socks5' : scheme,
-      host, port, cred: scUriDecode(u.username || ''), user: scUriDecode(u.password ? '' : ''),
+      host, port, cred: scUriDecode(u.username || ''), user: '',
+      pass: scUriDecode(u.password || ''), query: scQueryKey(u.searchParams),
     };
     if (scheme === 'tuic') {
       if (!u.username || !u.password) return { error: 'tuic 链接里没有 uuid 或密码' };
@@ -7365,14 +7381,18 @@ function scParseVmessLink(raw) {
   try { j = JSON.parse(json); } catch (e) { return { error: 'vmess 链接解码失败' }; }
   const host = j.add || '', port = Number(j.port) || 0;
   if (!host || !port) return { error: '链接里没有地址或端口' };
-  return { node: { name: j.ps || frag, proto: 'vmess', host, port, cred: j.id || '', user: '' } };
+  const rest = Object.assign({}, j); delete rest.ps;
+  let query = '';
+  const qAt = raw.indexOf('?');
+  if (qAt !== -1) query = scQueryKey(new URLSearchParams(raw.slice(qAt + 1).split('#')[0]));
+  return { node: { name: j.ps || frag, proto: 'vmess', host, port, cred: j.id || '', user: '', extra: scStableKey(rest), query } };
 }
 function scParseSsLink(raw) {
   // 三种写法：ss://base64(method:password)@host:port#name、
   // ss://base64(method:password@host:port)#name、ss:base64(method:password@host:port)。
   const frag = raw.indexOf('#') !== -1 ? scUriDecode(raw.slice(raw.indexOf('#') + 1)) : '';
   const noFrag = raw.indexOf('#') !== -1 ? raw.slice(0, raw.indexOf('#')) : raw;
-  let host = '', port = 0, cred = '', method = '';
+  let host = '', port = 0, cred = '', method = '', query = '';
   const splitMP = (mp) => {
     const c = mp.indexOf(':');
     if (c > 0) { method = mp.slice(0, c); cred = mp.slice(c + 1); } else cred = mp;
@@ -7380,6 +7400,7 @@ function scParseSsLink(raw) {
   if (noFrag.startsWith('ss://')) {
     let u;
     try { u = new URL(noFrag); } catch (e) { return { error: '链接格式不对' }; }
+    query = scQueryKey(u.searchParams);
     if (u.username) {
       // SIP002：userinfo 可能是 base64 的 method:password
       splitMP(scB64decodeLoose(u.username) || scUriDecode(u.username));
@@ -7398,8 +7419,10 @@ function scParseSsLink(raw) {
       if (!port) { host = u.hostname; port = Number(u.port) || 0; }
     }
   } else {
-    // Opaque 形式 ss:base64(method:password@host:port)
-    const decoded = scB64decodeLoose(noFrag.slice(3).replace(/=+$/, ''));
+    // Opaque 形式 ss:base64(method:password@host:port)，可带 ?plugin= 查询
+    const qAt = noFrag.indexOf('?');
+    if (qAt !== -1) query = scQueryKey(new URLSearchParams(noFrag.slice(qAt + 1)));
+    const decoded = scB64decodeLoose((qAt === -1 ? noFrag : noFrag.slice(0, qAt)).slice(3).replace(/=+$/, ''));
     if (!decoded) return { error: 'ss 链接解码失败' };
     const at = decoded.lastIndexOf('@');
     if (at < 0) return { error: 'ss 链接格式不对' };
@@ -7408,12 +7431,22 @@ function scParseSsLink(raw) {
     host = hp[0] || ''; port = Number(hp[1]) || 0;
   }
   if (!host || !port) return { error: '链接里没有地址或端口' };
-  return { node: { name: frag, proto: 'ss', host, port, cred, user: '', method } };
+  return { node: { name: frag, proto: 'ss', host, port, cred, user: '', method, query } };
 }
 
-// 去重：协议／服务器／端口／凭据全相同才算重复（样图 h198 同款口径）。
+// 去重：协议／服务器／端口／凭据／全部连接参数全相同才算重复，只有名字
+// 不同仍算重复（h198 同款口径）。链接列表带全 query 归一化串，VMess 带
+// 除 ps 外全字段，SS 带 method 与 plugin 等 query，Clash／sing-box 带除
+// 名字外全字段——同域名同凭据、仅 WS path 等参数不同的节点不误判重复。
 function scDupKey(n) {
-  return (n.proto || '') + '|' + String(n.host || '').toLowerCase() + '|' + (n.port || 0) + '|' + (n.cred || '') + (n.user ? '|' + n.user : '');
+  return JSON.stringify([
+    n.proto || '', String(n.host || '').toLowerCase(), n.port || 0,
+    n.cred || '', n.user || '', n.pass || '', n.method || '',
+    n.query || '', n.extra || '',
+    n.tls ? 'tls' : '', n.sni || '', n.network || '', n.wsPath || '', n.wsHost || '',
+    n.flow || '', n.fp || '', n.reality ? 'reality' : '', n.pbk || '', n.sid || '',
+    n.alpn || '', n.cc || '', n.hop || '', n.obfs || '', n.obfsPassword || '', n.grpc || '',
+  ]);
 }
 function scMarkDup(node, seen) {
   const k = node.dupKey || scDupKey(node);
@@ -7567,6 +7600,7 @@ function scNodeFromClashProxy(p) {
     hop: (proto === 'hysteria2' || proto === 'tuic') ? String(p.hop_ports || '') : '',
     obfs: String(p.obfs || ''), obfsPassword: String(p['obfs-password'] || ''),
     grpc: String(grpcOpts['grpc-service-name'] || ''),
+    extra: scStableKey(Object.keys(p).filter((k) => k !== 'name').reduce((o, k) => { o[k] = p[k]; return o; }, {})),
   };
 }
 function scParseClash(text) {
@@ -7625,6 +7659,7 @@ function scNodeFromSingboxOutbound(ob) {
     alpn: scFirst(tls && tls.alpn), cc: String(ob.congestion_control || ''),
     hop: (proto === 'hysteria2' || proto === 'tuic') ? String(ob.hop_ports || '') : '',
     obfs: '', obfsPassword: '', grpc: String(transport.service_name || ''),
+    extra: scStableKey(Object.keys(ob).filter((k) => k !== 'tag').reduce((o, k) => { o[k] = ob[k]; return o; }, {})),
   };
 }
 function scParseSingbox(text) {

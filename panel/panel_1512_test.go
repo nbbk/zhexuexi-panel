@@ -23,15 +23,15 @@ import (
 )
 
 func TestVersion1512(t *testing.T) {
-	if Version != "1.4.113" {
-		t.Fatalf("Version 应为 1.4.113，实际 %q", Version)
+	if Version != "1.4.114" {
+		t.Fatalf("Version 应为 1.4.114，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.113" {
-		t.Fatalf("VERSION 文件应为 1.4.113，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.114" {
+		t.Fatalf("VERSION 文件应为 1.4.114，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -71,7 +71,7 @@ func TestChangelog1512(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.113** 为准", "审计规则", "audit_rules", "0.1.21",
+		"面板版本现状以 **1.4.114** 为准", "审计规则", "audit_rules", "0.1.21",
 		"名称：Corel 软件联网检测域名拦截", "名称：QQ 管家域名拦截",
 		"类型：regexp", "example.com", "BT 协议", "SPAM",
 	} {
