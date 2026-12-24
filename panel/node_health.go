@@ -484,6 +484,12 @@ func (s *Server) probeBackendTLSRound() {
 	s.evaluateTLSProbeAlerts(nodes, results, time.Now())
 }
 
+// inboundMonitorNotifyEnabled 入站监控通知全局开关有效值（v1.4.115）：
+// nil＝老配置默认开，显式 false 才关。
+func (s *Server) inboundMonitorNotifyEnabled() bool {
+	return s.cfg.InboundMonitorNotify == nil || *s.cfg.InboundMonitorNotify
+}
+
 // evaluateTLSProbeAlerts 按一轮探活结果更新各（节点，入站）的告警状态
 // （与 evaluateLatency 同款状态机）：首次握手失败记审计＋发 Telegram；
 // 持续失败满 1 小时只发 Telegram 提醒一次；恢复记审计＋发 Telegram 报恢复。
@@ -512,6 +518,25 @@ func (s *Server) evaluateTLSProbeAlerts(nodes []BackendNode, results []*tlsProbe
 			continue
 		}
 		for _, in := range r.Inbounds {
+			// 入站监控通知两级开关（v1.4.115）：全局关或该入站关时只
+			// 抑制 Telegram，探活/审计/状态机照常推进（中途重新打开
+			// 后持续提醒与恢复通知按状态机正常发）。节点整体离线通知
+			// 不受这两个开关控制（evaluateBackendHealth 另行处理）。
+			notify := s.inboundMonitorNotifyEnabled()
+			if notify {
+				for _, ib := range n.Inbounds {
+					if ib.InboundTag == in.Tag && !monitorNotifyEnabled(ib) {
+						notify = false
+						break
+					}
+				}
+			}
+			tg := func(msg string) string {
+				if !notify {
+					return ""
+				}
+				return msg
+			}
 			key := fmt.Sprintf("%d|%s", r.NodeID, in.Tag)
 			prev, ok := s.tlsAlerts[key]
 			if !ok || prev == nil {
@@ -523,14 +548,14 @@ func (s *Server) evaluateTLSProbeAlerts(nodes []BackendNode, results []*tlsProbe
 					acts = append(acts, action{
 						node: n.Name, result: "失败", audit: true,
 						detail: fmt.Sprintf("入站 %s（%s）TLS 握手失败：%s", in.Tag, in.Target, in.Error),
-						tg:     fmt.Sprintf("TLS 探活失败：%s 入站 %s（%s）握手失败：%s", n.Name, in.Tag, in.Target, in.Error),
+						tg:     tg(fmt.Sprintf("TLS 探活失败：%s 入站 %s（%s）握手失败：%s", n.Name, in.Tag, in.Target, in.Error)),
 					})
 					prev.Online = false
 					prev.LastSent = now
 				} else if now.Sub(prev.LastSent) >= time.Hour {
 					acts = append(acts, action{
 						node: n.Name, audit: false,
-						tg: fmt.Sprintf("TLS 探活仍失败：%s 入站 %s 已持续握手失败 1 小时（%s）", n.Name, in.Tag, in.Error),
+						tg: tg(fmt.Sprintf("TLS 探活仍失败：%s 入站 %s 已持续握手失败 1 小时（%s）", n.Name, in.Tag, in.Error)),
 					})
 					prev.LastSent = now
 				}
@@ -540,7 +565,7 @@ func (s *Server) evaluateTLSProbeAlerts(nodes []BackendNode, results []*tlsProbe
 				acts = append(acts, action{
 					node: n.Name, result: "恢复", audit: true,
 					detail: fmt.Sprintf("入站 %s（%s）TLS 握手已恢复", in.Tag, in.Target),
-					tg:     fmt.Sprintf("TLS 探活恢复：%s 入站 %s 握手已恢复", n.Name, in.Tag),
+					tg:     tg(fmt.Sprintf("TLS 探活恢复：%s 入站 %s 握手已恢复", n.Name, in.Tag)),
 				})
 				prev.Online = true
 				prev.LastSent = now

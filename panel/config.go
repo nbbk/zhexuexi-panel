@@ -68,19 +68,24 @@ type PanelConfig struct {
 	// 面板自身真证书（v1.3.14）：自动续签的上次失败原因，常驻显示在 HTTPS 卡片上
 	// （成功后清掉）；续签失败的 Telegram 去重标志，成功续签后清掉，下次再越过
 	// 阈值重新提醒。错误文案只含域名与 ACME 报错，不含任何令牌，可安全显示。
-	PanelCertLastErr     string      `json:"panel_cert_last_err,omitempty"`
-	PanelCertRenewWarned bool        `json:"panel_cert_renew_warned,omitempty"`
+	PanelCertLastErr     string `json:"panel_cert_last_err,omitempty"`
+	PanelCertRenewWarned bool   `json:"panel_cert_renew_warned,omitempty"`
 	// 阿里云 OSS 更新同步（v1.4.73）：同步源是更新域名（默认
 	// https://update.jiankong.cf）：面板拉 version.json 解析出安装包
 	// 下载地址，下载后推到 OSS 桶。SecretKey 只写不读（任何接口都不
 	// 返回，前端留空 = 保持原值），与 R2／七牛云同款口径；备份导出不含
 	// SecretKey。注意：面板不能改远程配置（签名信封，私钥绝不进面板），
 	// oss_base_url 由主代理离线重签发布。
-	UpdateOSS UpdateOSSConfig `json:"update_oss,omitempty"`
-	IPWhitelist          []string    `json:"ip_whitelist"`
-	Telegram             TelegramCfg `json:"telegram"`
-	Monitor              MonitorCfg  `json:"monitor"`
-	Latency              LatencyCfg  `json:"latency"`
+	UpdateOSS   UpdateOSSConfig `json:"update_oss,omitempty"`
+	IPWhitelist []string        `json:"ip_whitelist"`
+	Telegram    TelegramCfg     `json:"telegram"`
+	// InboundMonitorNotify 入站监控通知全局开关（v1.4.115）：关掉后
+	// 所有入站 TLS 探活通知都不发 Telegram（审计/探活/状态显示照常）；
+	// 与每个入站自己的 monitor_notify 是两级开关，全局关优先。
+	// 指针，nil＝老配置＝默认开。节点整体离线通知不受此开关控制。
+	InboundMonitorNotify *bool      `json:"inbound_monitor_notify,omitempty"`
+	Monitor              MonitorCfg `json:"monitor"`
+	Latency              LatencyCfg `json:"latency"`
 	// 自动定时备份（v1.3.6）：默认每天 03:00 备份一次，保留最近 7 份。
 	// 旧 config.json 里没有这一节时按默认补（applyDefaults）。
 	Backup BackupCfg `json:"backup"`
@@ -962,53 +967,53 @@ func ensureUseUDPForConf(rc *RelayConf, tomlData []byte) ([]byte, bool) {
 // ---------- 服务器 ----------
 
 type Server struct {
-	env                   Env
-	cfg                   PanelConfig
-	cfgPath               string
-	state                 PanelState
-	stateMu               sync.Mutex
-	sessions              *sessionStore
-	clientSessions        *clientSessionStore // 客户端会话令牌（v1.3.45，只存 SHA-256 哈希）
-	devices               *userDeviceStore    // 客户端心跳设备清单（v1.4.106，PANEL_HOME/user_devices.json）
-	conns                 *userConnStore      // 第三方连接来源清单（v1.4.108，PANEL_HOME/user_connections.json）
-	auditRecords          *auditRecordStore   // 审计记录（v1.4.113，PANEL_HOME/audit_records.json，最近 5000 条滚动）
-	relayConnMu           sync.Mutex          // 中转入口采集缓存锁（v1.4.109）
-	relayConnCache        []relayConnEntry    // 中转入口采集缓存（内存，5 分钟过期不下发）
-	relayConnAt           time.Time           // 上次采集成功时刻
-	ipDB                  *ipLocationDB       // 离线 IP 定位双库（v1.4.106，v1.4.110 双库互校，nil = 定位降级未知）
-	opMu                  sync.Mutex          // 写操作锁（TryLock，占用时返回 409）
-	traffic               *trafficStore
-	userTraffic           *userTrafficStore     // 每订阅流量累计（v1.3.25，PANEL_HOME/user_traffic.json）
-	trafficDaily          *trafficDailyStore    // 每日流量历史（v1.4.84，PANEL_HOME/traffic_daily.json）
-	subConvert            *subConvertStore      // 订阅转换分发记录与生成的订阅 blob（v1.4.85，PANEL_HOME/subconvert_records.json）
-	nodePushSeen          *nodePushSeenStore    // 节点侧推送去重（v1.3.30，PANEL_HOME/node_push_seen.json）
-	nodeTrafficSeen       *nodeTrafficSeenStore // 后端节点流量窗口去重（v1.4.4，PANEL_HOME/node_traffic_seen.json）
-	nodes                 *nodeBackendStore     // 轻量节点后端（v1.4.0，PANEL_HOME/nodes.json）
-	trafficErrMu          sync.Mutex            // 流量采样失败记录锁（v1.3.27：失败不再静默）
-	trafficErrMsg         string                // 最近一次流量采样/建链失败原因（空 = 正常）
-	trafficErrAt          time.Time
-	auditMu               sync.Mutex
-	healthMu              sync.Mutex // 健康基线锁（lastHealthOK/lastHealthAt：healthTick 与模式切换共用）
-	lastHealthOK          bool
-	lastHealthAt          time.Time
-	monitorMu             sync.Mutex
-	monitorAlerts         map[string]*monitorAlertState
-	latestMonitor         *SystemStats
-	latency               *latencyStore
-	latencyMu             sync.Mutex
-	latencyAlerts         map[string]*latencyAlertState
-	latencyRoundMu        sync.Mutex // 一轮探测的锁（后台循环与总览兜底互斥）
+	env             Env
+	cfg             PanelConfig
+	cfgPath         string
+	state           PanelState
+	stateMu         sync.Mutex
+	sessions        *sessionStore
+	clientSessions  *clientSessionStore // 客户端会话令牌（v1.3.45，只存 SHA-256 哈希）
+	devices         *userDeviceStore    // 客户端心跳设备清单（v1.4.106，PANEL_HOME/user_devices.json）
+	conns           *userConnStore      // 第三方连接来源清单（v1.4.108，PANEL_HOME/user_connections.json）
+	auditRecords    *auditRecordStore   // 审计记录（v1.4.113，PANEL_HOME/audit_records.json，最近 5000 条滚动）
+	relayConnMu     sync.Mutex          // 中转入口采集缓存锁（v1.4.109）
+	relayConnCache  []relayConnEntry    // 中转入口采集缓存（内存，5 分钟过期不下发）
+	relayConnAt     time.Time           // 上次采集成功时刻
+	ipDB            *ipLocationDB       // 离线 IP 定位双库（v1.4.106，v1.4.110 双库互校，nil = 定位降级未知）
+	opMu            sync.Mutex          // 写操作锁（TryLock，占用时返回 409）
+	traffic         *trafficStore
+	userTraffic     *userTrafficStore     // 每订阅流量累计（v1.3.25，PANEL_HOME/user_traffic.json）
+	trafficDaily    *trafficDailyStore    // 每日流量历史（v1.4.84，PANEL_HOME/traffic_daily.json）
+	subConvert      *subConvertStore      // 订阅转换分发记录与生成的订阅 blob（v1.4.85，PANEL_HOME/subconvert_records.json）
+	nodePushSeen    *nodePushSeenStore    // 节点侧推送去重（v1.3.30，PANEL_HOME/node_push_seen.json）
+	nodeTrafficSeen *nodeTrafficSeenStore // 后端节点流量窗口去重（v1.4.4，PANEL_HOME/node_traffic_seen.json）
+	nodes           *nodeBackendStore     // 轻量节点后端（v1.4.0，PANEL_HOME/nodes.json）
+	trafficErrMu    sync.Mutex            // 流量采样失败记录锁（v1.3.27：失败不再静默）
+	trafficErrMsg   string                // 最近一次流量采样/建链失败原因（空 = 正常）
+	trafficErrAt    time.Time
+	auditMu         sync.Mutex
+	healthMu        sync.Mutex // 健康基线锁（lastHealthOK/lastHealthAt：healthTick 与模式切换共用）
+	lastHealthOK    bool
+	lastHealthAt    time.Time
+	monitorMu       sync.Mutex
+	monitorAlerts   map[string]*monitorAlertState
+	latestMonitor   *SystemStats
+	latency         *latencyStore
+	latencyMu       sync.Mutex
+	latencyAlerts   map[string]*latencyAlertState
+	latencyRoundMu  sync.Mutex // 一轮探测的锁（后台循环与总览兜底互斥）
 	// 网关定时自检（v1.4.74，⑤）：最近一次结果＋每条路的告警状态。
 	gatewayLast   *gatewayLastCheckStore
 	gatewayMu     sync.Mutex
 	gatewayAlerts map[string]*gatewayAlertState
 	// 后端节点健康告警 + TLS 探活（v1.4.74，④）：每节点的告警状态、
 	// 最近一次探活结果、每（节点，入站）的探活告警状态。
-	backendHealthMu     sync.Mutex
-	backendHealthAlerts map[int64]*backendHealthAlertState
-	backendTLS          *backendTLSStore
-	tlsAlertMu          sync.Mutex
-	tlsAlerts           map[string]*backendHealthAlertState
+	backendHealthMu       sync.Mutex
+	backendHealthAlerts   map[int64]*backendHealthAlertState
+	backendTLS            *backendTLSStore
+	tlsAlertMu            sync.Mutex
+	tlsAlerts             map[string]*backendHealthAlertState
 	centralMu             sync.Mutex // 集中管理缓存锁
 	centralCache          map[string]*RemoteStatusSnapshot
 	centralAlert          map[string]*centralAlertState

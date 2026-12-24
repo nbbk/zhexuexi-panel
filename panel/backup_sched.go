@@ -633,7 +633,7 @@ func (s *Server) exportData() map[string]any {
 		"username": s.cfg.Username, "port": s.cfg.Port,
 		"https_enabled": s.cfg.HTTPSEnabled, "https_domain": s.cfg.HTTPSDomain,
 		"ip_whitelist": s.cfg.IPWhitelist,
-		"telegram":     map[string]any{"enabled": s.cfg.Telegram.Enabled, "chat_id": s.cfg.Telegram.ChatID},
+		"telegram":     map[string]any{"enabled": s.cfg.Telegram.Enabled, "chat_id": s.cfg.Telegram.ChatID, "inbound_monitor_notify": s.inboundMonitorNotifyEnabled()},
 		"monitor":      s.cfg.Monitor,
 		"latency":      s.cfg.Latency,
 		"backup":       s.cfg.Backup,
@@ -836,6 +836,8 @@ type importPanelConfig struct {
 	Telegram     *struct {
 		Enabled *bool   `json:"enabled"`
 		ChatID  *string `json:"chat_id"`
+		// 入站监控通知全局开关（v1.4.115）：文件里有才恢复，没有不动。
+		InboundMonitorNotify *bool `json:"inbound_monitor_notify"`
 	} `json:"telegram"`
 	Monitor         *MonitorCfg `json:"monitor"`
 	Latency         *LatencyCfg `json:"latency"`
@@ -856,7 +858,7 @@ type importPanelConfig struct {
 	TargetAgentVersion *string                     `json:"target_agent_version"`
 	TargetAgentAssets  map[string]TargetAgentAsset `json:"target_agent_assets"`
 	// OSS 更新同步（v1.4.73）：只恢复非敏感字段，SecretKey 不进备份、恢复后需重填。
-	UpdateOSS     *struct {
+	UpdateOSS *struct {
 		Enabled   *bool   `json:"enabled"`
 		Region    *string `json:"region"`
 		Bucket    *string `json:"bucket"`
@@ -1339,6 +1341,9 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			if pc.Telegram.ChatID != nil {
 				s.cfg.Telegram.ChatID = *pc.Telegram.ChatID
 				cfgChanged = true
+			}
+			if pc.Telegram.InboundMonitorNotify != nil {
+				s.cfg.InboundMonitorNotify = boolPtr(*pc.Telegram.InboundMonitorNotify)
 			}
 		}
 		if pc.Monitor != nil {

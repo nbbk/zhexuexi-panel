@@ -53,27 +53,27 @@ const (
 
 // BackendNode 一个后端节点（§4.6 字段＋入网字段）。
 type BackendNode struct {
-	ID             int64         `json:"id"`
-	Name           string        `json:"name"`
-	Address        string        `json:"address"`
-	AgentVersion   string        `json:"agent_version"`
-	XrayVersion    string        `json:"xray_version"`
-	SingBoxVersion string        `json:"singbox_version"`
+	ID             int64  `json:"id"`
+	Name           string `json:"name"`
+	Address        string `json:"address"`
+	AgentVersion   string `json:"agent_version"`
+	XrayVersion    string `json:"xray_version"`
+	SingBoxVersion string `json:"singbox_version"`
 	// IPv6 本机全球单播 IPv6 地址（v1.4.76，③，agent 0.1.16 随 60 秒
 	// 上报带上来；空 = 没上报（老 agent 或本机无 v6）。只在有 v6 的
 	// 节点上出 v6 订阅链接、只对这类节点下发监听 "::"；9929 无 v6，
 	// 该字段恒为空。只按非空覆盖（与 AgentVersion 同款口径：老 agent
 	// 不发该字段时不清空存量）。
-	IPv6           string        `json:"ipv6,omitempty"`
+	IPv6 string `json:"ipv6,omitempty"`
 	// IPv6Enabled IPv6 开关（v1.4.79）：节点级，nil＝默认开（有 v6 的节
 	// 点默认出 -v6 链接）；显式 false＝关掉，订阅不再出这台节点的
 	// -v6 链接、只出 v4；只影响面板侧拼订阅，不影响 agent 配置、不
 	// bump ConfigVersion（LinkMode 同款）。没 v6 的节点开关置灰，
 	// 前端处理。
-	IPv6Enabled *bool `json:"ipv6_enabled,omitempty"`
-	LastSeen       int64         `json:"last_seen"` // unix 秒，0＝从没拉过配置
-	ConfigVersion  int64         `json:"config_version"`
-	Inbounds       []NodeInbound `json:"inbounds,omitempty"` // §4.3，切片 1 恒为空
+	IPv6Enabled   *bool         `json:"ipv6_enabled,omitempty"`
+	LastSeen      int64         `json:"last_seen"` // unix 秒，0＝从没拉过配置
+	ConfigVersion int64         `json:"config_version"`
+	Inbounds      []NodeInbound `json:"inbounds,omitempty"` // §4.3，切片 1 恒为空
 	// UserIDs 每节点用户指派（v1.4.2，切片 3）：存用户键
 	// "subuser:su-…" / "merged:ms-…"（见 nodeBackendUsersForNode）。
 	// 语义：nil = 全部未停用用户（切片 2 行为，已有节点不受影响）；
@@ -166,7 +166,7 @@ type NodeInbound struct {
 	Port       int    `json:"port"`
 	// Listen 监听地址（变量原则 2026-11-23：随部署变化的值走配置，不写
 	// 死；空或 0.0.0.0 = 监听全部网卡，多 IP 机器可填指定 IP）。
-	Listen             string  `json:"listen,omitempty"`
+	Listen string `json:"listen,omitempty"`
 	// HopPorts 端口跳跃段（v1.4.76，②）：HY2/TUIC 入站专用，"lo-hi"
 	// 形式（如 "21000-30000"）；空 = 用面板全局默认（PanelConfig.HopPorts）。
 	// agent 按该段建 DNAT 规则；订阅链接里以下发为主（hop_ports 参数）。
@@ -193,23 +193,23 @@ type NodeInbound struct {
 	// v1.4.51 起是新三档 UpstreamMode 的老兼容影子：follow→true、
 	// custom／direct→false，归一化由 normalizeUpstreamMode 维护；
 	// 老 agent 0.1.12 只读它，新 agent 读 UpstreamMode＋自定义字段。
-	Upstream           *bool   `json:"upstream,omitempty"`
+	Upstream *bool `json:"upstream,omitempty"`
 	// UpstreamMode 上游选择（v1.4.51）：follow＝跟随节点（默认，走节点上
 	// 配的那个上游；节点没配上游时就是直连）、custom＝自定义上游（这
 	// 个入站自己填一套）、direct＝直连。空串＝老数据，load() 里按旧
 	// Upstream 开关迁移（nil／true→follow，false→direct）。
-	UpstreamMode       string  `json:"upstream_mode,omitempty"`
+	UpstreamMode string `json:"upstream_mode,omitempty"`
 	// 自定义上游（v1.4.51，UpstreamMode=custom 时用；其余模式下清空，
 	// 不留过期凭证）。密码下发给 agent 时原样进文档，管理接口视图里
 	// 只回 UpstreamHasPassword（见 sanitizedInbound）。
-	UpstreamHost       string  `json:"upstream_host,omitempty"`
-	UpstreamPort       int     `json:"upstream_port,omitempty"`
-	UpstreamUsername   string  `json:"upstream_username,omitempty"`
-	UpstreamPassword   string  `json:"upstream_password,omitempty"`
+	UpstreamHost     string `json:"upstream_host,omitempty"`
+	UpstreamPort     int    `json:"upstream_port,omitempty"`
+	UpstreamUsername string `json:"upstream_username,omitempty"`
+	UpstreamPassword string `json:"upstream_password,omitempty"`
 	// UpstreamHasPassword 入站是否已设自定义上游密码（v1.4.51）。
 	// 只在管理接口视图里算（sanitizedInbound），不落盘、不下发——
 	// agent 读的是 UpstreamPassword 本身。
-	UpstreamHasPassword bool   `json:"upstream_has_password,omitempty"`
+	UpstreamHasPassword bool `json:"upstream_has_password,omitempty"`
 	// EgressIPVersion 出口 IP 版本（v1.4.99）：配了上游的入站才有
 	// 意义。auto＝自动（节点与上游都有 v6 才走 v6、经上游，缺一个
 	// 就只走 v4，绝不直连）、v4＝只用 IPv4、v6＝只用 IPv6。
@@ -221,7 +221,12 @@ type NodeInbound struct {
 	// （A）链接。订阅 A 分支跳过它；B 分支仍由 twin 路由匹配驱动（路由
 	// 目标端口＝本入站端口时 B 从它出）。老数据缺字段即 false，不受影响。
 	// agent 侧不认这个字段（下发文档里原样带着，agent 非严格解码忽略）。
-	RelayOnly bool   `json:"relay_only,omitempty"`
+	RelayOnly bool `json:"relay_only,omitempty"`
+	// MonitorNotify 入站监控通知（v1.4.115）：该入站 TLS 探活失败/
+	// 持续提醒/恢复是否发 Telegram。指针，nil＝老数据＝默认开，
+	// 显式 false＝关（只抑制 Telegram，探活/状态显示/审计照常）。
+	// agent 侧不认这个字段（下发文档原样带着，agent 非严格解码忽略）。
+	MonitorNotify *bool `json:"monitor_notify,omitempty"`
 	// UpstreamTwinOf 上游孪生入站（v1.4.100，C 链接）：非空＝这条入站
 	// 是另一条入站的上游孪生，值是原入站的 tag。孪生只出 C 链接（走上
 	// 游 SOCKS5 出口），不出 A/B 直连链接；原入站只出 A/B，不出 C。
@@ -230,12 +235,18 @@ type NodeInbound struct {
 	// 原入站回直连；删孪生即撤上游。老数据缺字段即 ""，不受影响。
 	// agent 侧不认这个字段（下发文档里原样带着，agent 非严格解码忽略）。
 	UpstreamTwinOf string `json:"upstream_twin_of,omitempty"`
-	Enabled   bool   `json:"enabled"`
+	Enabled        bool   `json:"enabled"`
 }
 
 // boolPtr is a *bool literal helper（v1.4.48）：新入站与默认三件套
 // 写显式的 false，迁移写显式的 true。
 func boolPtr(b bool) *bool { return &b }
+
+// monitorNotifyEnabled 入站监控通知有效值（v1.4.115）：nil＝老数据
+// 默认开，显式 false 才关。
+func monitorNotifyEnabled(in NodeInbound) bool {
+	return in.MonitorNotify == nil || *in.MonitorNotify
+}
 
 // normalizeUpstreamMode 归一化一条入站的上游选择（v1.4.51）：
 // 空串／非法值→follow（老数据按旧 Upstream 开关迁移：nil／true→
@@ -882,24 +893,24 @@ type TargetAgentAsset struct {
 // nodeAgentUpgradeDoc 下发给 agent 的升级目标（v1.4.53）：目标版本＋分架构
 // 下载信息；目标为空时整个字段不下发（omitempty），老 agent 直接忽略。
 type nodeAgentUpgradeDoc struct {
-	TargetVersion string `json:"target_version"`
-	Assets map[string]TargetAgentAsset `json:"assets"`
+	TargetVersion string                      `json:"target_version"`
+	Assets        map[string]TargetAgentAsset `json:"assets"`
 }
 
 // nodeBackendConfigDoc 下发给 agent 的配置文档（§6.4 形状；
 // 切片 7：证书随配置下发（certs[]，只含本节点 TLS 入站引用的证书）。
 type nodeBackendConfigDoc struct {
-	ConfigVersion int64            `json:"config_version"`
-	Inbounds      []NodeInbound    `json:"inbounds"`
-	Users         []NodeConfigUser `json:"users"`
-	Certs         []nodeCertDoc    `json:"certs"`
-	Upstream      *nodeUpstreamDoc `json:"upstream,omitempty"`
+	ConfigVersion int64                `json:"config_version"`
+	Inbounds      []NodeInbound        `json:"inbounds"`
+	Users         []NodeConfigUser     `json:"users"`
+	Certs         []nodeCertDoc        `json:"certs"`
+	Upstream      *nodeUpstreamDoc     `json:"upstream,omitempty"`
 	AgentUpgrade  *nodeAgentUpgradeDoc `json:"agent_upgrade,omitempty"`
 	// 看门狗设置（v1.4.75）：指针＋omitempty，agent 侧同款指针字段；
 	// 面板恒下发（见 handleNodeBackendConfig），老 agent 不认直接忽略。
 	WatchdogEnabled          *bool `json:"watchdog_enabled,omitempty"`
 	WatchdogThresholdPercent *int  `json:"watchdog_threshold_percent,omitempty"`
-	WatchdogConsecutive       *int  `json:"watchdog_consecutive,omitempty"`
+	WatchdogConsecutive      *int  `json:"watchdog_consecutive,omitempty"`
 	// 端口跳跃全局默认段（v1.4.76，②）：指针＋omitempty；面板恒下发，
 	// 入站没单独填 HopPorts 时 agent 用这个；老 agent 不认直接忽略。
 	HopPorts *string `json:"hop_ports,omitempty"`

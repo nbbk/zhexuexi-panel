@@ -325,6 +325,7 @@ func validateInbound(in NodeInbound) string {
 	}
 	return ""
 }
+
 // 有一个启用的入站占着。返回冲突描述，空表示通过。只看启用的入站，
 // 停用的不占端口。
 func validateInboundPortOwners(inbounds []NodeInbound) string {
@@ -684,6 +685,12 @@ func buildUpstreamTwin(node *BackendNode, orig *NodeInbound, host string, port i
 		UpstreamTwinOf: strings.TrimSpace(orig.InboundTag),
 	}
 	copyUpstreamTwinFields(&tw, orig)
+	// 孪生自动创建时继承原入站的监控通知开关（v1.4.115）；之后孪生
+	// 自己可单独改，同步更新连接字段时不覆盖（copyUpstreamTwinFields
+	// 不碰这个字段）。
+	if orig.MonitorNotify != nil {
+		tw.MonitorNotify = boolPtr(*orig.MonitorNotify)
+	}
 	// 新孪生继承原入站的出口档位（上游连同档位一起挪过来；原入站回直连
 	// 后档位被归一化清掉，档位只留在孪生上）；之后孪生自己带档位，
 	// 同步更新现有孪生时不再覆盖（copyUpstreamTwinFields 不碰档位）。
@@ -701,18 +708,19 @@ func buildUpstreamTwin(node *BackendNode, orig *NodeInbound, host string, port i
 }
 
 // syncUpstreamTwins 同步一台节点的上游孪生（v1.4.100，C 链接）：
-//  - 原入站（非孪生、非中转专用）有生效上游（custom 带地址端口，或
-//    follow 且节点级配了上游）→ 确保有一条孪生（没有就新建，有就按
-//    原入站更新连接字段与上游；孪生的端口与出口档位保留不动），然
-//    后把原入站的上游清掉、回直连（孪生接管上游，原 A 链接保持直连）。
-//  - 孪生没了原入站（孤儿）→ 删掉，不留孤儿。
-//  - 孪生自己没上游了（被改成直连，或 follow 但节点级上游已撤）→
-//    删掉，不留一个名不副实的 C 链接。孪生去留认孪生自己身上的生效
-//    上游：原入站经第一次同步后已是直连，之后再查原入站永远查不到
-//    上游、孪生永存不住，所以不能按原入站判。撤上游的正确做法是删
-//    孪生本身、或把孪生改成直连（见 deleted_twin）；只改原入站的其
-//    它字段、原入站本来就是直连时，孪生不受影响。节点上游重配后，
-//    在原入站上重设一次上游即可重建孪生。
+//   - 原入站（非孪生、非中转专用）有生效上游（custom 带地址端口，或
+//     follow 且节点级配了上游）→ 确保有一条孪生（没有就新建，有就按
+//     原入站更新连接字段与上游；孪生的端口与出口档位保留不动），然
+//     后把原入站的上游清掉、回直连（孪生接管上游，原 A 链接保持直连）。
+//   - 孪生没了原入站（孤儿）→ 删掉，不留孤儿。
+//   - 孪生自己没上游了（被改成直连，或 follow 但节点级上游已撤）→
+//     删掉，不留一个名不副实的 C 链接。孪生去留认孪生自己身上的生效
+//     上游：原入站经第一次同步后已是直连，之后再查原入站永远查不到
+//     上游、孪生永存不住，所以不能按原入站判。撤上游的正确做法是删
+//     孪生本身、或把孪生改成直连（见 deleted_twin）；只改原入站的其
+//     它字段、原入站本来就是直连时，孪生不受影响。节点上游重配后，
+//     在原入站上重设一次上游即可重建孪生。
+//
 // 只改内存，落盘与 bump 版本走调用方（与 normalizeUpstreamMode 同
 // 款）。返回改没改过（调用方据此决定要不要 save／bump）。
 func syncUpstreamTwins(node *BackendNode, globalHopPorts string, nextID func() int64) (bool, error) {
@@ -815,6 +823,8 @@ func syncUpstreamTwins(node *BackendNode, globalHopPorts string, nextID func() i
 // 回有没有（upstream_has_password），其余字段原样。
 func sanitizedInbound(in NodeInbound) NodeInbound {
 	in.RealityPrivateKey = ""
+	// 监控通知回有效布尔值（v1.4.115）：老数据 nil 回 true，前端不用猜。
+	in.MonitorNotify = boolPtr(monitorNotifyEnabled(in))
 	in.UpstreamHasPassword = in.UpstreamPassword != ""
 	in.UpstreamPassword = ""
 	return in
@@ -861,8 +871,8 @@ func nodeIDFromPath(r *http.Request) (int64, bool) {
 // 直连、或 agent 还没上报），前端显示“未探测”，自动档按只用 IPv4。
 type nodeInboundListItem struct {
 	NodeInbound
-	Linkable   bool   `json:"linkable"`
-	LinkReason string `json:"link_reason,omitempty"`
+	Linkable    bool         `json:"linkable"`
+	LinkReason  string       `json:"link_reason,omitempty"`
 	UpstreamCap *UpstreamCap `json:"upstream_cap,omitempty"`
 }
 
@@ -1087,26 +1097,29 @@ type inboundRequest struct {
 	// UpstreamMode（三档），这个 bool 只留给老客户端／老前端兼容：
 	// 没带 upstream_mode 但带了 upstream 时按它推导档位（true→
 	// follow，false→direct）。
-	Upstream           *bool   `json:"upstream,omitempty"`
+	Upstream *bool `json:"upstream,omitempty"`
 	// UpstreamMode 上游选择（v1.4.51）：follow＝跟随节点、custom＝
 	// 自定义上游、direct＝直连；空串＝没带＝不改（新建默认 follow）。
-	UpstreamMode       string  `json:"upstream_mode,omitempty"`
+	UpstreamMode string `json:"upstream_mode,omitempty"`
 	// 自定义上游（v1.4.51，mode=custom 时用）：地址、端口、用户名、
 	// 密码。密码留空＝不改（地址换了后留空＝新上游没密码，旧凭证
 	// 不带过去，与节点级上游同款）。
-	UpstreamHost       string  `json:"upstream_host,omitempty"`
-	UpstreamPort       int     `json:"upstream_port,omitempty"`
-	UpstreamUsername   string  `json:"upstream_username,omitempty"`
-	UpstreamPassword   string  `json:"upstream_password,omitempty"`
+	UpstreamHost     string `json:"upstream_host,omitempty"`
+	UpstreamPort     int    `json:"upstream_port,omitempty"`
+	UpstreamUsername string `json:"upstream_username,omitempty"`
+	UpstreamPassword string `json:"upstream_password,omitempty"`
 	// EgressIPVersion 出口 IP 版本（v1.4.99）：auto／v4／v6；空串＝
 	// 没带＝不改（新建默认 auto，由 normalizeEgressIPVersion 补）。
 	// 只在 follow／custom 入站上有意义，direct 上归一化清掉。
-	EgressIPVersion    string  `json:"egress_ip_version,omitempty"`
+	EgressIPVersion string `json:"egress_ip_version,omitempty"`
 	// RelayOnly 中转专用入站（v1.4.95）：指针，nil＝没带这个字段＝不改；
 	// 新建时没带＝普通入站。编辑弹窗与添加表单始终带这个字段（复选框
 	// 恒有值）；只发 enabled 的开关切换不带，不会误清。
-	RelayOnly          *bool   `json:"relay_only,omitempty"`
-	Enabled            *bool   `json:"enabled"`
+	RelayOnly *bool `json:"relay_only,omitempty"`
+	// MonitorNotify 入站监控通知（v1.4.115）：指针，nil＝没带＝不改
+	// （新建时没带＝默认开）；带了就按值写。
+	MonitorNotify *bool `json:"monitor_notify,omitempty"`
+	Enabled       *bool `json:"enabled"`
 }
 
 // applyInboundRequest 把请求体写进一条入站（新建时补默认值）。
@@ -1169,6 +1182,13 @@ func applyInboundRequest(in *NodeInbound, req inboundRequest, isNew bool) {
 	// 切换不带，不会误清）；带了就按值写。
 	if req.RelayOnly != nil {
 		in.RelayOnly = *req.RelayOnly
+	}
+	// 入站监控通知（v1.4.115）：带了按值写；新建没带默认开；编辑
+	// 没带保留原值不重置（只发 enabled 的开关切换不带，不会误改）。
+	if req.MonitorNotify != nil {
+		in.MonitorNotify = boolPtr(*req.MonitorNotify)
+	} else if isNew && in.MonitorNotify == nil {
+		in.MonitorNotify = boolPtr(true)
 	}
 	// 上游选择（v1.4.51）：三档。upstream_mode 没带时，老 bool 有带
 	// 就按它推导（true→follow，false→direct）；都没带＝不改。
@@ -1598,7 +1618,7 @@ func (s *Server) handleNodeInboundsDefaultTrio(w http.ResponseWriter, r *http.Re
 			RealityPrivateKey: priv, RealityPublicKey: pub,
 			RealityShortID: newRealityShortID(), RealityDest: realityDefaultDest,
 			RealityServerName: realityDefaultSNI, RealityFingerprint: "chrome",
-			Flow: "xtls-rprx-vision", Multiplier: 1, Upstream: boolPtr(false), Enabled: true,
+			Flow: "xtls-rprx-vision", Multiplier: 1, Upstream: boolPtr(false), MonitorNotify: boolPtr(true), Enabled: true,
 		})
 	}
 	// xhttp-443：VLESS＋REALITY＋XHTTP，TCP 8443（443 由 reality-443 独占）。
@@ -1615,7 +1635,7 @@ func (s *Server) handleNodeInboundsDefaultTrio(w http.ResponseWriter, r *http.Re
 			RealityPrivateKey: priv, RealityPublicKey: pub,
 			RealityShortID: newRealityShortID(), RealityDest: realityDefaultDest,
 			RealityServerName: realityDefaultSNI, RealityFingerprint: "chrome",
-			Multiplier: 1, Upstream: boolPtr(false), Enabled: true,
+			Multiplier: 1, Upstream: boolPtr(false), MonitorNotify: boolPtr(true), Enabled: true,
 		})
 	}
 	// hy2-443：Hysteria2，UDP 443；要真实域名，没有就不生成。
@@ -1624,7 +1644,7 @@ func (s *Server) handleNodeInboundsDefaultTrio(w http.ResponseWriter, r *http.Re
 			NodeID: node.ID, InboundID: s.nodes.nextInboundIDLocked(),
 			InboundTag: "hy2-443", Protocol: "hysteria2", Transport: "quic",
 			Security: "tls", Port: 443, Listen: "0.0.0.0", SNI: domain, Domain: domain,
-			Multiplier: 1, Upstream: boolPtr(false), Enabled: true,
+			Multiplier: 1, Upstream: boolPtr(false), MonitorNotify: boolPtr(true), Enabled: true,
 		})
 	}
 	if len(created) == 0 {

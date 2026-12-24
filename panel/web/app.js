@@ -2501,7 +2501,7 @@ function wireNodeIbAddModal(m) {
     // 不进订阅，也不出中转链接）；后端 validateInbound 也拦，这里先拦
     // 一句，不用等后端往返。
     if (relayOnly && proto === 'vless-xhttp') { toast('中转专用入站不支持 XHTTP：XHTTP 只作服务端 fallback，不进订阅', 'err'); return; }
-    const body = { inbound_tag: tag, protocol: mm.protocol, transport: mm.transport, security: mm.security, port: port || 0, listen: $('#nodes-ib-listen', m).value.trim(), sni: presetSelectValue($('#nodes-ib-sni', m), $('#nodes-ib-sni-custom', m)), relay_only: relayOnly };
+    const body = { inbound_tag: tag, protocol: mm.protocol, transport: mm.transport, security: mm.security, port: port || 0, listen: $('#nodes-ib-listen', m).value.trim(), sni: presetSelectValue($('#nodes-ib-sni', m), $('#nodes-ib-sni-custom', m)), relay_only: relayOnly, monitor_notify: !!($('#nodes-ib-monitor-notify', m) && $('#nodes-ib-monitor-notify', m).checked) };
     // v1.4.12：TLS 入站＋域名没有可用证书就拦住（先在下方节点证书里签发）。
     const block = certGateBlocks(proto, body.sni, '', '');
     if (block) { toast(block, 'err'); return; }
@@ -2620,7 +2620,7 @@ function renderNodeInbounds(inbounds) {
   // v1.4.35（P1-8）：入站列表加搜索（名称／协议／端口／SNI），条数多了再加分页。
   // v1.4.95：搜“中转专用”能筛出中转专用入站。
   // v1.4.100：搜“上游孪生”／“C 链接”能筛出上游孪生入站。
-  const filteredInbounds = currentInboundsCache.filter((inb) => matchSubText(inboundsSearch, [inb.inbound_tag, ibProtocolLabel(inb), String(inb.port), inb.sni, inb.domain, inb.relay_only ? '中转专用' : '', inb.upstream_twin_of ? '上游孪生 C 链接' : '']));
+  const filteredInbounds = currentInboundsCache.filter((inb) => matchSubText(inboundsSearch, [inb.inbound_tag, ibProtocolLabel(inb), String(inb.port), inb.sni, inb.domain, inb.relay_only ? '中转专用' : '', inb.monitor_notify === false ? '通知关' : '', inb.upstream_twin_of ? '上游孪生 C 链接' : '']));
   if (!filteredInbounds.length) { wrap.innerHTML = inbounds.length ? '<div class="empty">没有匹配的入站，换个关键词试试。</div>' : '<div class="empty">还没有入站。点“一键生成默认三件套”，或点“手动添加入站”。</div>'; wireInboundsSearch(); return; }
   const pgInbounds = paginateSize(filteredInbounds, inboundsPage, storedPageSize());
   inboundsPage = pgInbounds.cur;
@@ -2641,6 +2641,7 @@ function renderNodeInbounds(inbounds) {
       '<div class="kv"><span>协议</span><b>' + esc(ibProtocolLabel(inb)) + '</b></div>' +
       // v1.4.95：中转专用入站卡片上标出来（只出中转链接、不出直连链接）。
       (inb.relay_only ? '<div class="kv"><span>用途</span><b>中转专用（只出中转链接）</b></div>' : '') +
+      (inb.monitor_notify === false ? '<div class="kv"><span>监控通知</span><b>通知关</b></div>' : '') +
       // v1.4.100：上游孪生入站卡片上标出来（只出 C 链接、不出直连链接）。
       (inb.upstream_twin_of ? '<div class="kv"><span>用途</span><b>上游孪生（只出 C 链接） <button type="button" class="info-btn" data-info="h204" aria-label="查看说明">!</button></b></div>' : '') +
       // v1.4.100：有孪生的原入站卡片上标出来（上游在孪生上，原入站回直连）。
@@ -2883,6 +2884,7 @@ function openInboundEditModal(inb) {
     '<div id="nodes-ib-edit-reality-fp-wrap"><label for="nodes-ib-edit-reality-fingerprint">REALITY 指纹 <button type="button" class="info-btn" data-info="h114" aria-label="查看说明">!</button><span class="hint" hidden>点下拉选预设，选“自定义”可手填</span></label>' + presetSelectHtml('nodes-ib-edit-reality-fingerprint', 'nodes-ib-edit-reality-fingerprint-custom', REALITY_FP_PRESETS, inb.reality_fingerprint || 'chrome', '手填指纹，如 chrome') + '</div>' +
     '<div><label for="nodes-ib-edit-multiplier">流量倍率 <button type="button" class="info-btn" data-info="h115" aria-label="查看说明">!</button><span class="hint" hidden>默认 1，0.1–100</span></label><input id="nodes-ib-edit-multiplier" type="number" min="0.1" max="100" step="0.1" value="' + esc(String(inb.multiplier == null ? 1 : inb.multiplier)) + '"></div>' +
     '<div><div class="checkbox-row"><input id="nodes-ib-edit-relay-only" type="checkbox"' + (inb.relay_only ? ' checked' : '') + '><label for="nodes-ib-edit-relay-only" style="margin:0;font-weight:400">中转专用入站</label></div><button type="button" class="info-btn" data-info="h201" aria-label="查看说明">!</button><span class="hint" hidden>勾上后只出中转链接、不出直连链接；端口留空自动分配，倍率默认 2×同协议普通入站</span><button type="button" class="ib-help-btn" data-ib-help="relay-only" aria-label="中转专用入站填写说明" aria-expanded="false">!</button></div>' +
+    '<div><div class="checkbox-row"><input id="nodes-ib-edit-monitor-notify" type="checkbox"' + (inb.monitor_notify === false ? '' : ' checked') + '><label for="nodes-ib-edit-monitor-notify" style="margin:0;font-weight:400">监控通知</label></div><button type="button" class="info-btn" data-info="h211" aria-label="查看说明">!</button><span class="hint" hidden>默认开；关掉后该入站 TLS 探活失败/恢复不发 Telegram，探活与状态显示不受影响</span></div>' +
     '<div id="nodes-ib-edit-hop-ports-wrap"><label for="nodes-ib-edit-hop-ports">端口跳跃段 <button type="button" class="info-btn" data-info="h116" aria-label="查看说明">!</button><span class="hint" hidden>只对 HY2/TUIC 有效；留空用全局默认（设置页“端口跳跃”卡，默认 21000-30000）；段内不能含本节点其他入站的端口</span></label><input id="nodes-ib-edit-hop-ports" value="' + esc(inb.hop_ports || '') + '" placeholder="21000-30000" maxlength="13"></div>' +
     '<div><label for="nodes-ib-edit-upstream-mode">SOCKS5上游出口 <button type="button" class="info-btn" data-info="h117" aria-label="查看说明">!</button><span class="hint" hidden>跟随节点＝走节点上配的上游（没配就是直连）；自定义＝这入站自己填一套代理；直连＝永远不走代理；设了上游会另建 C 链接孪生入站，原入站回直连</span><button type="button" class="ib-help-btn" data-ib-help="inbound-upstream" aria-label="入站SOCKS5上游出口填写说明" aria-expanded="false">!</button></label><select id="nodes-ib-edit-upstream-mode">' +
     '<option value="follow"' + (editUpMode === 'follow' ? ' selected' : '') + '>跟随节点（默认）</option>' +
@@ -3033,7 +3035,7 @@ function openInboundEditModal(inb) {
     if (block) { showEditInboundErr(block); return; }
     // v1.4.13：入站域名不能是泛域名（与添加表单同一道关，见 wireNodeIbAddModal）。
     if (sni.slice(0, 2) === '*.') { showEditInboundErr('入站域名不能是泛域名：把 * 改成具体子域名再提交（如 hy2ceshi.example.com）'); return; }
-    const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port: port || 0, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true', relay_only: relayOnlyEdit };
+    const body = { inbound_tag: tag, protocol: p.protocol, transport: p.transport, security: p.security, port: port || 0, listen: $('#nodes-ib-edit-listen', m).value.trim(), sni, enabled: $('#nodes-ib-edit-enabled', m).value === 'true', relay_only: relayOnlyEdit, monitor_notify: !!($('#nodes-ib-edit-monitor-notify', m) && $('#nodes-ib-edit-monitor-notify', m).checked) };
     const mult = parseFloat($('#nodes-ib-edit-multiplier', m).value);
     if (mult) body.multiplier = mult;
     // 端口跳跃（v1.4.76，②）：只在 HY2/TUIC 时提交；留空 = 用全局默认。
@@ -3799,6 +3801,8 @@ const INFO_NOTES = {
   "h208": {"title": "审计规则类型与匹配内容", "body": "域名后缀：填完整域名，例如 example.com，该域名及其全部子域名（www.example.com、a.b.example.com）都会被拦截；不要带协议、端口或路径，*.example.com 会自动按 example.com 处理。正则：对目标域名做正则匹配，Go regexp 语法，例如 (.*\\.)?example\\.com 匹配 example.com 及其子域名；保存时服务端会校验能否编译，匹配空域名的正则（会拦截全部域名）会被拒绝。pattern 最多 512 字符，规则总数最多 200 条。", "tut": "nodes"},
   "h209": {"title": "审计规则名称与描述", "body": "名称必填、最多 64 字，用来在列表与节点日志里认规则；描述选填、最多 200 字，写清这条规则拦什么、为什么拦，方便日后维护。名称与描述不参与匹配，改名不影响拦截效果。", "tut": "nodes"},
   "h210": {"title": "审计记录保留策略", "body": "只记录命中审计规则的域名，普通访问不记录。每条记录含用户、节点、规则、域名、命中次数与首次/末次时间，由节点随约 60 秒一次的流量上报带回。保留最近 5000 条，超出滚动淘汰最旧，记录文件大小另有上限防爆盘；单次上报条数与单条字段长度都有截断。标「未归属」表示这次命中无法归属到具体用户（例如节点未能识别连接所属用户），记录仍保留供排查，不会记到其他人名下。清空记录会删掉全部已保留记录且无法恢复，不影响审计规则本身与后续记录。", "tut": "nodes"},
+  "h211": {"title": "入站监控通知", "body": "默认开。关掉后，该入站 TLS 探活首次失败、持续失败提醒与恢复都不发 Telegram；探活照常跑，入站状态显示与审计日志照常记录。中途重新打开后，持续失败的整点提醒与恢复通知按原状态机正常发。设置页提醒选项卡里还有全局开关「入站监控通知」，全局关掉时所有入站都不发；节点整体离线通知是节点级的，不受这两个开关控制。", "tut": "monitor"},
+  "h212": {"title": "入站监控通知（全局）", "body": "默认开，这是所有入站 TLS 探活通知的总开关：关掉后所有入站的探活失败、持续提醒与恢复都不发 Telegram，探活、状态显示与审计日志照常。全局开着时，每个入站还可以在自己的新建/编辑弹窗里单独关「监控通知」，只停该入站。两级都开才发。节点整体离线通知不受这个开关控制；要停全部 Telegram 通知，用上面的「启用 Telegram 提醒」总开关。", "tut": "monitor"},
 };
 
 function showInfoNote(id) {
@@ -5647,6 +5651,7 @@ async function loadSettingsPage(opts) {
     $('#door-status').textContent = st.relay_addr ? '当前任意门地址：' + st.relay_addr : '未设置：下次加任意门落地时自动探测中转机公网 IP';
     const tg = st.telegram || {};
     $('#tg-enabled').checked = !!tg.enabled;
+    const imn = $('#inbound-monitor-notify'); if (imn) imn.checked = tg.inbound_monitor_notify !== false;
     $('#tg-chat').value = tg.chat_id || '';
     const mon = st.monitor || {};
     $('#mon-disk-warn').value = mon.disk_warn || 85;
@@ -6223,7 +6228,7 @@ function initSettings() {
     const chatId = $('#tg-chat').value.trim();
     if ($('#tg-enabled').checked && !chatId) { toast('启用提醒需要填写 Chat ID', 'err'); return; }
     try {
-      await apiPost('/api/v1/settings/telegram', { enabled: $('#tg-enabled').checked, bot_token: token || undefined, chat_id: chatId });
+      await apiPost('/api/v1/settings/telegram', { enabled: $('#tg-enabled').checked, bot_token: token || undefined, chat_id: chatId, inbound_monitor_notify: !!($('#inbound-monitor-notify') && $('#inbound-monitor-notify').checked) });
       toast('Telegram 设置已保存', 'ok'); $('#tg-token').value = '';
     } catch (err) { toast('保存失败：' + err.message, 'err'); }
   });

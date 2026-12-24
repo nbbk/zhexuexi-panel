@@ -30,7 +30,7 @@ func (s *Server) handleSettings(w http.ResponseWriter, r *http.Request) {
 		"panel_name":      s.panelName(),
 		"login_notice":    s.cfg.LoginNotice,
 		"login_signature": s.cfg.LoginSignature,
-		"telegram":        map[string]any{"enabled": s.cfg.Telegram.Enabled, "chat_id": s.cfg.Telegram.ChatID, "has_token": s.cfg.Telegram.BotToken != ""},
+		"telegram":        map[string]any{"enabled": s.cfg.Telegram.Enabled, "chat_id": s.cfg.Telegram.ChatID, "has_token": s.cfg.Telegram.BotToken != "", "inbound_monitor_notify": s.inboundMonitorNotifyEnabled()},
 		"monitor":         s.cfg.Monitor,
 		"latency":         s.cfg.Latency,
 		"backup":          s.cfg.Backup,
@@ -818,6 +818,9 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 		Enabled  bool   `json:"enabled"`
 		BotToken string `json:"bot_token"`
 		ChatID   string `json:"chat_id"`
+		// InboundMonitorNotify 入站监控通知全局开关（v1.4.115）：指针，
+		// nil＝没带＝保留原值；带了就按值写并落盘。
+		InboundMonitorNotify *bool `json:"inbound_monitor_notify,omitempty"`
 	}
 	if err := decodeJSON(r, &req); err != nil {
 		writeJSON(w, 400, errResp("请求格式不对"))
@@ -828,6 +831,9 @@ func (s *Server) handleTelegram(w http.ResponseWriter, r *http.Request) {
 		req.BotToken = s.cfg.Telegram.BotToken
 	}
 	s.cfg.Telegram = TelegramCfg{Enabled: req.Enabled, BotToken: req.BotToken, ChatID: req.ChatID}
+	if req.InboundMonitorNotify != nil {
+		s.cfg.InboundMonitorNotify = boolPtr(*req.InboundMonitorNotify)
+	}
 	if err := s.saveConfig(); err != nil {
 		writeJSON(w, 500, errResp("保存失败"))
 		return
