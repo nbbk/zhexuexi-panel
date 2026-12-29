@@ -10,15 +10,15 @@ import (
 )
 
 func TestVersion1514(t *testing.T) {
-	if Version != "1.4.115" {
-		t.Fatalf("Version 应为 1.4.115，实际 %q", Version)
+	if Version != "1.4.116" {
+		t.Fatalf("Version 应为 1.4.116，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.115" {
-		t.Fatalf("VERSION 文件应为 1.4.115，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.116" {
+		t.Fatalf("VERSION 文件应为 1.4.116，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -48,7 +48,7 @@ func TestChangelog1514(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.115** 为准",
+		"面板版本现状以 **1.4.116** 为准",
 		"重复判定按连接参数全相同计算",
 		"同服务器同凭据但路径等参数不同的节点不算重复",
 	} {

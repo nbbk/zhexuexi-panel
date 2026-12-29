@@ -34,6 +34,16 @@ const (
 
 	// auditRuleAgentMinVersion 审计规则生效所需的最低 agent 版本。
 	auditRuleAgentMinVersion = "0.1.21"
+
+	// presetRhinoPatternV1 Rhino 预置旧正则（v1.4.112–1.4.115）：
+	// 连官网、更新推送与 Enscape 接口一起拦。仅供迁移比对：
+	// 现网规则 pattern 与它逐字相同（用户没改过）才自动改窄。
+	presetRhinoPatternV1 = `(.*\.|)(api\.mcneel|rhino3d|api2\.enscape3d|feed\.rhino3d|accounts\.rhino3d)\.(cn|com|work|net|xyz|app|org)`
+	// presetRhinoPattern Rhino 预置现正则（v1.4.116 起）：只拦
+	// 授权验证与账号域名，官网、更新推送与 Enscape 接口放行。
+	presetRhinoPattern = `(.*\.|)(api\.mcneel|accounts\.rhino3d)\.(cn|com|work|net|xyz|app|org)`
+	// presetRhinoDescription Rhino 预置现说明（与 pattern 同步）。
+	presetRhinoDescription = "拦截 Rhino 授权验证与账号域名（api.mcneel、accounts.rhino3d）；官网、更新推送与 Enscape 接口不拦。"
 )
 
 // AuditRule 一条审计规则（面板侧存储形状）。
@@ -73,8 +83,8 @@ func presetAuditRules(now string) []AuditRule {
 		},
 		{
 			ID: "preset-rhino", Name: "Rhino 软件联网检测域名拦截", Kind: auditRuleKindRegexp,
-			Description: "拦截 Rhino / Enscape 系列软件的联网检测域名（api.mcneel、rhino3d、api2.enscape3d 等）。",
-			Pattern:     `(.*\.|)(api\.mcneel|rhino3d|api2\.enscape3d|feed\.rhino3d|accounts\.rhino3d)\.(cn|com|work|net|xyz|app|org)`,
+			Description: presetRhinoDescription,
+			Pattern:     presetRhinoPattern,
 			Preset:      true, CreatedAt: now, UpdatedAt: now,
 		},
 		{
@@ -117,6 +127,24 @@ func (s *Server) seedAuditRules() bool {
 		now := time.Now().UTC().Format(time.RFC3339)
 		s.cfg.AuditRules = presetAuditRules(now)
 	}
+	return true
+}
+
+// migrateRhinoPresetAuditRule Rhino 预置改窄迁移（v1.4.116）：
+	// 预置只在首次种子时写入，已升级面板的规则表里仍是旧正则，
+	// 只改预置定义对现网无效。启动加载时若 preset-rhino 的
+	// pattern 与旧预置逐字相同（用户没改过），把 pattern 与
+	// description 更新为新版，Enabled、CreatedAt 等其余字段
+	// 原样保留；用户改过 pattern 的一律不动。幂等：已是新版
+	// 或规则不存在时无变化。返回是否改动了 config（调用方落盘，
+	// 与 seedAuditRules 同一路径）。
+func (s *Server) migrateRhinoPresetAuditRule() bool {
+	r := s.findAuditRule("preset-rhino")
+	if r == nil || r.Pattern != presetRhinoPatternV1 {
+		return false
+	}
+	r.Pattern = presetRhinoPattern
+	r.Description = presetRhinoDescription
 	return true
 }
 

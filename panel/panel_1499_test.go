@@ -42,15 +42,15 @@ import (
 
 // TestVersion1499 版本号与 VERSION 文件都是 1.4.113。
 func TestVersion1499(t *testing.T) {
-	if Version != "1.4.115" {
-		t.Fatalf("Version 应为 1.4.115，实际 %q", Version)
+	if Version != "1.4.116" {
+		t.Fatalf("Version 应为 1.4.116，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.115" {
-		t.Fatalf("VERSION 文件应为 1.4.115，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.116" {
+		t.Fatalf("VERSION 文件应为 1.4.116，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -278,7 +278,7 @@ func TestTutorialVersion1499(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
-	if !strings.Contains(string(tut), "面板版本现状以 **1.4.115** 为准") {
+	if !strings.Contains(string(tut), "面板版本现状以 **1.4.116** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.113")
 	}
 	for _, want := range []string{"出口 IP 版本", "上游能力探测", "只用 IPv6"} {

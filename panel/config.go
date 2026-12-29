@@ -1151,11 +1151,14 @@ func (s *Server) loadConfig() error {
 		s.cfg.HopPorts = defaultHopPorts
 	}
 	// 审计规则预置种子（v1.4.112）：老 config.json 没有种子标记
-	// 时写入六条预置规则（默认禁用）并落盘；落盘失败只记日志、
-	// 不拦启动（内存里已有，下次保存自然落盘）。
-	if s.seedAuditRules() {
+	// 时写入六条预置规则（默认禁用）并落盘；Rhino 预置改窄
+	// 迁移（v1.4.116）：旧预置未被用户改过时自动更新 pattern。
+	// 落盘失败只记日志、不拦启动（内存里已有，下次保存自然落盘）。
+	seeded := s.seedAuditRules()
+	migrated := s.migrateRhinoPresetAuditRule()
+	if seeded || migrated {
 		if err := s.saveConfig(); err != nil {
-			log.Printf("审计规则预置种子落盘失败：%v（规则已在内存，下次保存时落盘）", err)
+			log.Printf("审计规则预置种子/迁移落盘失败：%v（规则已在内存，下次保存时落盘）", err)
 		}
 	}
 	return nil

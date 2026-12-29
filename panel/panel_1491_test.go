@@ -42,15 +42,15 @@ func TestVersion1491(t *testing.T) {
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.115" {
-		t.Fatalf("VERSION 文件应为 1.4.115，实际是 %s", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.116" {
+		t.Fatalf("VERSION 文件应为 1.4.116，实际是 %s", strings.TrimSpace(string(vb)))
 	}
 	tut, err := os.ReadFile(filepath.Join("..", "TUTORIAL.md"))
 	if err != nil {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	tuts := string(tut)
-	if !strings.Contains(tuts, "面板版本现状以 **1.4.115** 为准") {
+	if !strings.Contains(tuts, "面板版本现状以 **1.4.116** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.113")
 	}
 	if !strings.Contains(tuts, "到期自动停用") || !strings.Contains(tuts, "续期后恢复") {
