@@ -60,10 +60,10 @@ func TestInfoNotes1478(t *testing.T) {
 			}
 		}
 	}
-	if len(seen) != 212 { // v1.4.115 加 h211 入站监控通知＋h212 全局开关（v1.4.113 加 h210，v1.4.112 加 h207-h209）
-		t.Fatalf("INFO_NOTES 应为 212 条，实际 %d 条", len(seen))
+	if len(seen) != 213 { // v1.4.117 加 h213 快速添加域名；v1.4.115 加 h211/h212（v1.4.113 加 h210，v1.4.112 加 h207-h209）
+		t.Fatalf("INFO_NOTES 应为 213 条，实际 %d 条", len(seen))
 	}
-	for i := 1; i <= 212; i++ {
+	for i := 1; i <= 213; i++ {
 		if !seen[i] {
 			t.Errorf("INFO_NOTES 缺 h%d", i)
 		}
@@ -103,8 +103,8 @@ func TestInfoButtonLayout1478(t *testing.T) {
 	nBtn := strings.Count(html, `class="info-btn"`) + strings.Count(js, `class="info-btn"`)
 	// DNS 18 个“怎么获取？”按钮也换成了 info-btn（data-dns-tutorial），另计。
 	nDNS := strings.Count(html, `data-dns-tutorial="`)
-	if nBtn != 221+nDNS { // v1.4.115 加监控通知 3 个按钮（新建/编辑 h211＋全局 h212）；v1.4.113 加审计记录 1 个（h210）
-		t.Errorf("info-btn 应为 221 + %d（DNS）= %d 个，实际 %d 个", nDNS, 221+nDNS, nBtn)
+	if nBtn != 222+nDNS { // v1.4.117 加快速添加 1 个按钮（h213）；v1.4.115 加监控通知 3 个；v1.4.113 加审计记录 1 个（h210）
+		t.Errorf("info-btn 应为 222 + %d（DNS）= %d 个，实际 %d 个", nDNS, 222+nDNS, nBtn)
 	}
 	nHidden := strings.Count(html, `<span class="hint" hidden>`) + strings.Count(js, `<span class="hint" hidden>`)
 	if nHidden != 196 { // v1.4.115 监控通知 3 个字段 hint；v1.4.112 审计规则弹窗加 4 个
@@ -113,7 +113,7 @@ func TestInfoButtonLayout1478(t *testing.T) {
 	if !strings.Contains(css, ".ib-help-btn,.info-btn{display:inline-flex;") {
 		t.Error("style.css 里 .info-btn 应与 .ib-help-btn 同款（18px 圆形按钮）")
 	}
-	// 每个 data-info 都有 INFO_NOTES 条目（h201 在编辑弹窗复用，h203 在添加表单与编辑弹窗复用，h204 在入站卡片两行与编辑弹窗两行共用，distinct 共 212 个（1.4.115 加 h211/h212，1.4.113 加 h210））。
+	// 每个 data-info 都有 INFO_NOTES 条目（h201 在编辑弹窗复用，h203 在添加表单与编辑弹窗复用，h204 在入站卡片两行与编辑弹窗两行共用，distinct 共 213 个（1.4.117 加 h213，1.4.115 加 h211/h212，1.4.113 加 h210））。
 	re := regexp.MustCompile(`data-info="h(\d+)"`)
 	ids := map[int]bool{}
 	for _, src := range []string{html, js} {
@@ -122,10 +122,10 @@ func TestInfoButtonLayout1478(t *testing.T) {
 			ids[n] = true
 		}
 	}
-	if len(ids) != 212 {
-		t.Errorf("data-info 应覆盖 h1-h212 共 212 个，实际 %d 个", len(ids))
+	if len(ids) != 213 {
+		t.Errorf("data-info 应覆盖 h1-h213 共 213 个，实际 %d 个", len(ids))
 	}
-	for i := 1; i <= 212; i++ {
+	for i := 1; i <= 213; i++ {
 		if !ids[i] {
 			t.Errorf("缺 data-info=\"h%d\" 的“!”按钮", i)
 		}

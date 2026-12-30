@@ -625,6 +625,10 @@ html[data-theme="dark"] .tag.relay{background:#1e3a5f; color:#93c5fd; border-col
 /* v1.4.104：工具条里的筛选/排序下拉按内容宽，不挤搜索框 */
 .list-toolbar select{width:auto; padding:9px 10px; flex:0 0 auto}
 .list-toolbar .info-btn{align-self:center; flex:0 0 auto}
+/* v1.4.117：审计规则页快速添加行，单行不撑高，目标下拉限宽 */
+.audit-quick-add{margin-top:0}
+.audit-quick-add .list-search{flex:1 1 auto; min-width:0}
+.audit-quick-add select{max-width:260px}
 /* ---- v1.4.12：节点列表工具条（搜索＋每页条数）与紧凑卡片列表 ---- */
 /* 每页条数下拉框跟搜索框同一行：label 不占整行、select 宽度按内容。 */
 .nodes-toolbar label{margin:0; display:inline-flex; align-items:center; gap:6px; font-weight:400; font-size:14px; color:var(--muted)}

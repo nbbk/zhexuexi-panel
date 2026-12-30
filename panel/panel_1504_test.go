@@ -20,15 +20,15 @@ import (
 )
 
 func TestVersion1504(t *testing.T) {
-	if Version != "1.4.116" {
-		t.Fatalf("Version 应为 1.4.116，实际 %q", Version)
+	if Version != "1.4.117" {
+		t.Fatalf("Version 应为 1.4.117，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.116" {
-		t.Fatalf("VERSION 文件应为 1.4.116，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.117" {
+		t.Fatalf("VERSION 文件应为 1.4.117，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -70,7 +70,7 @@ func TestTutorial1504(t *testing.T) {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	s := string(tut)
-	if !strings.Contains(s, "面板版本现状以 **1.4.116** 为准") {
+	if !strings.Contains(s, "面板版本现状以 **1.4.117** 为准") {
 		t.Fatal("TUTORIAL.md 版本现状句应是 1.4.113")
 	}
 	for _, want := range []string{"在线状态与离线时长（1.4.104 起，1.4.105 独立成页）", "最近 5 分钟内有流量算在线", "从未活跃"} {

@@ -10,15 +10,15 @@ import (
 )
 
 func TestVersion1516(t *testing.T) {
-	if Version != "1.4.116" {
-		t.Fatalf("Version 应为 1.4.116，实际 %q", Version)
+	if Version != "1.4.117" {
+		t.Fatalf("Version 应为 1.4.117，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.116" {
-		t.Fatalf("VERSION 文件应为 1.4.116，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.117" {
+		t.Fatalf("VERSION 文件应为 1.4.117，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -32,7 +32,7 @@ func TestChangelog1516(t *testing.T) {
 		t.Fatal("CHANGELOG.md 里应有 ### v1.4.116 一节")
 	}
 	if strings.Index(s, "### v1.4.116") > strings.Index(s, "### v1.4.115") {
-		t.Fatal("CHANGELOG.md 里 v1.4.116 一节应在 v1.4.115 之上（置顶）")
+		t.Fatal("CHANGELOG.md 里 v1.4.116 一节应在 v1.4.115 之上")
 	}
 	sec := s[strings.Index(s, "### v1.4.116"):]
 	if i := strings.Index(sec[10:], "\n### v"); i >= 0 {
@@ -51,7 +51,7 @@ func TestTutorial1516(t *testing.T) {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.116** 为准",
+		"面板版本现状以 **1.4.117** 为准",
 		"pattern：" + presetRhinoPattern,
 		"只拦授权验证与账号域名",
 		"自动更新为新版",

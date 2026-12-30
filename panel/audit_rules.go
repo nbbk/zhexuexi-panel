@@ -20,7 +20,7 @@ import (
 //
 // 存储：config.json 的 audit_rules 字段（与 announcements 同款
 // 口径，备份/恢复跟走）。首次启动（audit_rules_seeded 未置位且
-// 规则为空）写入三条预置规则（默认禁用，一键启用）；种子标记
+// 规则为空）写入七条预置规则（默认禁用，一键启用）；种子标记
 // 落盘后，预置规则被删除也不会在重启时自动恢复。
 
 const (
@@ -44,6 +44,23 @@ const (
 	presetRhinoPattern = `(.*\.|)(api\.mcneel|accounts\.rhino3d)\.(cn|com|work|net|xyz|app|org)`
 	// presetRhinoDescription Rhino 预置现说明（与 pattern 同步）。
 	presetRhinoDescription = "拦截 Rhino 授权验证与账号域名（api.mcneel、accounts.rhino3d）；官网、更新推送与 Enscape 接口不拦。"
+
+	// presetCorelPatternV1 Corel 预置旧正则（v1.4.112–1.4.116）：
+	// 连 corel 全部域名与官网一起拦。仅供迁移比对（同 Rhino 口径）。
+	presetCorelPatternV1 = `(.*\.|)(origin-mc\.corel|corel|mc\.corel|apps\.corel|www\.corel)\.(cn|com|app|network)`
+	// presetCorelPattern Corel 预置现正则（v1.4.117 起）：只拦
+	// 注册/验证四域名，官网与在线内容放行。结尾锚定防误伤。
+	presetCorelPattern = `(^|\.)(apps\.corel\.com|mc\.corel\.com|origin-mc\.corel\.com|iws\.corel\.com)$`
+	// presetCorelDescription Corel 预置现说明（与 pattern 同步）。
+	presetCorelDescription = "拦截 Corel 注册与授权验证域名（apps.corel.com、mc.corel.com、origin-mc.corel.com、iws.corel.com）；官网与在线内容不拦。"
+
+	// presetAdobePattern Adobe 预置正则（v1.4.117 新增）：只拦
+	// 正版校验域名（genuine.adobe.com、adobegenuine.com 及其
+	// 子域名、gc.adobe.com），登录、授权服务与云端接口不拦。
+	// 两端锚定防误伤同名后缀域名。
+	presetAdobePattern = `(^|\.)(genuine\.adobe\.com|adobegenuine\.com|gc\.adobe\.com)$`
+	// presetAdobeDescription Adobe 预置说明（与 pattern 同步）。
+	presetAdobeDescription = "拦截 Adobe 正版校验域名（genuine.adobe.com、adobegenuine.com、gc.adobe.com）；登录、授权服务与云端接口不拦。"
 )
 
 // AuditRule 一条审计规则（面板侧存储形状）。
@@ -67,9 +84,9 @@ type nodeAuditRuleDoc struct {
 	Pattern string `json:"pattern"`
 }
 
-// presetAuditRules 六条预置规则（默认禁用）：软件联网检测、
+// presetAuditRules 七条预置规则（默认禁用）：软件联网检测、
 // 高精度定位与常见安全/下载类服务的域名拦截，管理员按需一键
-// 启用。前三条为默认审计站点，后三条为常见类别自写规则。ID
+// 启用。前四条为软件联网检测，后三条为常见类别自写规则。ID
 // 固定，种子写入后与普通规则一样可编辑、启停、删除。BT 协议
 // 特征、SPAM 端口类流量不带域名，本引擎（域名匹配）做不了，
 // 不设预置，教程与说明弹窗里写明该盲区。
@@ -77,8 +94,14 @@ func presetAuditRules(now string) []AuditRule {
 	return []AuditRule{
 		{
 			ID: "preset-corel", Name: "Corel 软件联网检测域名拦截", Kind: auditRuleKindRegexp,
-			Description: "拦截 Corel 系列软件的联网检测域名（origin-mc.corel、apps.corel 等）。",
-			Pattern:     `(.*\.|)(origin-mc\.corel|corel|mc\.corel|apps\.corel|www\.corel)\.(cn|com|app|network)`,
+			Description: presetCorelDescription,
+			Pattern:     presetCorelPattern,
+			Preset:      true, CreatedAt: now, UpdatedAt: now,
+		},
+		{
+			ID: "preset-adobe", Name: "Adobe 软件联网检测域名拦截", Kind: auditRuleKindRegexp,
+			Description: presetAdobeDescription,
+			Pattern:     presetAdobePattern,
 			Preset:      true, CreatedAt: now, UpdatedAt: now,
 		},
 		{
@@ -126,26 +149,62 @@ func (s *Server) seedAuditRules() bool {
 	if len(s.cfg.AuditRules) == 0 {
 		now := time.Now().UTC().Format(time.RFC3339)
 		s.cfg.AuditRules = presetAuditRules(now)
+		// 种子已含 Adobe 预置，补入标记一并置位（见
+		// ensureAdobePresetAuditRule）。
+		s.cfg.AuditAdobePresetSeeded = true
 	}
 	return true
 }
 
-// migrateRhinoPresetAuditRule Rhino 预置改窄迁移（v1.4.116）：
-	// 预置只在首次种子时写入，已升级面板的规则表里仍是旧正则，
-	// 只改预置定义对现网无效。启动加载时若 preset-rhino 的
-	// pattern 与旧预置逐字相同（用户没改过），把 pattern 与
-	// description 更新为新版，Enabled、CreatedAt 等其余字段
-	// 原样保留；用户改过 pattern 的一律不动。幂等：已是新版
-	// 或规则不存在时无变化。返回是否改动了 config（调用方落盘，
-	// 与 seedAuditRules 同一路径）。
-func (s *Server) migrateRhinoPresetAuditRule() bool {
-	r := s.findAuditRule("preset-rhino")
-	if r == nil || r.Pattern != presetRhinoPatternV1 {
+// ensureAdobePresetAuditRule Adobe 预置补入（v1.4.117 新增预置）：
+// 预置只在首次种子时写入，已升级面板的规则表里没有 preset-adobe。
+// 启动加载时若补入标记未置位：无此规则则补入（默认禁用），已有
+// 则只置标记不改规则；标记置位后用户删掉它也不会再补入。幂等。
+// 返回是否改动了 config（调用方落盘，与 seedAuditRules 同一路径）。
+func (s *Server) ensureAdobePresetAuditRule() bool {
+	if s.cfg.AuditAdobePresetSeeded {
 		return false
 	}
-	r.Pattern = presetRhinoPattern
-	r.Description = presetRhinoDescription
+	s.cfg.AuditAdobePresetSeeded = true
+	if s.findAuditRule("preset-adobe") != nil {
+		return true
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	for _, r := range presetAuditRules(now) {
+		if r.ID == "preset-adobe" {
+			s.cfg.AuditRules = append(s.cfg.AuditRules, r)
+			break
+		}
+	}
 	return true
+}
+
+// migratePresetAuditRule 预置改窄迁移（Rhino v1.4.116、Corel
+// v1.4.117 同口径）：预置只在首次种子时写入，已升级面板的规则
+// 表里仍是旧正则，只改预置定义对现网无效。启动加载时若该预置
+// 的 pattern 与旧预置逐字相同（用户没改过），把 pattern 与
+// description 更新为新版，Enabled、CreatedAt 等其余字段原样
+// 保留；用户改过 pattern 的一律不动。幂等：已是新版或规则不
+// 存在时无变化。返回是否改动了 config（调用方落盘，与
+// seedAuditRules 同一路径）。
+func (s *Server) migratePresetAuditRule(id, oldPattern, newPattern, newDescription string) bool {
+	r := s.findAuditRule(id)
+	if r == nil || r.Pattern != oldPattern {
+		return false
+	}
+	r.Pattern = newPattern
+	r.Description = newDescription
+	return true
+}
+
+// migrateRhinoPresetAuditRule Rhino 预置改窄迁移（v1.4.116）。
+func (s *Server) migrateRhinoPresetAuditRule() bool {
+	return s.migratePresetAuditRule("preset-rhino", presetRhinoPatternV1, presetRhinoPattern, presetRhinoDescription)
+}
+
+// migrateCorelPresetAuditRule Corel 预置改窄迁移（v1.4.117）。
+func (s *Server) migrateCorelPresetAuditRule() bool {
+	return s.migratePresetAuditRule("preset-corel", presetCorelPatternV1, presetCorelPattern, presetCorelDescription)
 }
 
 // enabledAuditRuleDocs 下发用的启用规则列表（存储顺序；无启用

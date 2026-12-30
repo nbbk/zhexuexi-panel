@@ -675,6 +675,7 @@ func (s *Server) exportData() map[string]any {
 		// 恢复后预置规则删了也不会自动恢复。手动导出与定时
 		// 备份都带。
 		"audit_rules": s.cfg.AuditRules, "audit_rules_seeded": s.cfg.AuditRulesSeeded,
+		"audit_adobe_preset_seeded": s.cfg.AuditAdobePresetSeeded,
 		// 远程配置（v1.4.29）：已签名信封原文随整机配置一起导出/导入
 		// （与 announcements 同款顶级字段口径）；手动导出与定时备份
 		// 都带。信封是公开内容（客户端验签用），进备份文件无妨。
@@ -787,8 +788,9 @@ type importPayload struct {
 	Announcements []Announcement       `json:"announcements"`
 	// 审计规则（v1.4.112）：指针区分“备份里没有”（老备份，不动）
 	// 与“备份里是空表”（整体恢复为空）；种子标记同理。
-	AuditRules       *[]AuditRule `json:"audit_rules"`
-	AuditRulesSeeded *bool        `json:"audit_rules_seeded"`
+	AuditRules             *[]AuditRule `json:"audit_rules"`
+	AuditRulesSeeded       *bool        `json:"audit_rules_seeded"`
+	AuditAdobePresetSeeded *bool        `json:"audit_adobe_preset_seeded"`
 	// ClientConfigJSON 远程配置信封原文（v1.4.29）：指针 = “文件里有
 	// 才恢复，没有不动”（空字符串也是合法值，表示“已撤下”，不能用
 	// 零值判断）；恢复时不校验内容（备份是本面板自己导出的，发布时
@@ -1124,6 +1126,13 @@ func (s *Server) applyImportPayload(p importPayload, o importApplyOpts) (warn st
 			s.cfg.AuditRulesSeeded = *p.AuditRulesSeeded
 		} else {
 			s.cfg.AuditRulesSeeded = true
+		}
+		// Adobe 预置补入标记同走：老备份没有这一项时按未补入
+		// 处理，下次启动补入一次（默认禁用）。
+		if p.AuditAdobePresetSeeded != nil {
+			s.cfg.AuditAdobePresetSeeded = *p.AuditAdobePresetSeeded
+		} else {
+			s.cfg.AuditAdobePresetSeeded = false
 		}
 		cfgChanged = true
 	}

@@ -1,8 +1,8 @@
 package main
 
-// 面板 1.4.112：审计规则（全局域名拦截，预置六条默认禁用）。
+// 面板 1.4.112：审计规则（全局域名拦截，预置默认禁用；1.4.117 起七条）。
 //
-//   - 首次启动种子写入六条预置规则（默认禁用、预置标记）；
+//   - 首次启动种子写入七条预置规则（默认禁用、预置标记）；
 //     删除后重启不复活；已有规则的老配置只补种子标记不注入。
 //   - CRUD＋启停走管理员鉴权；校验：名称必填 ≤64、pattern
 //     ≤512、总数 ≤200、domain 格式、regexp 可编译且不匹配
@@ -23,15 +23,15 @@ import (
 )
 
 func TestVersion1512(t *testing.T) {
-	if Version != "1.4.116" {
-		t.Fatalf("Version 应为 1.4.116，实际 %q", Version)
+	if Version != "1.4.117" {
+		t.Fatalf("Version 应为 1.4.117，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.116" {
-		t.Fatalf("VERSION 文件应为 1.4.116，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.117" {
+		t.Fatalf("VERSION 文件应为 1.4.117，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -71,7 +71,7 @@ func TestChangelog1512(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.116** 为准", "审计规则", "audit_rules", "0.1.21",
+		"面板版本现状以 **1.4.117** 为准", "审计规则", "audit_rules", "0.1.21",
 		"名称：Corel 软件联网检测域名拦截", "名称：QQ 管家域名拦截",
 		"类型：regexp", "example.com", "BT 协议", "SPAM",
 	} {
@@ -109,9 +109,10 @@ func TestChangelog1512(t *testing.T) {
 	}
 }
 
-// presetPatterns1512 六条预置的期望 pattern（与契约逐字一致）。
+// presetPatterns1512 七条预置的期望 pattern（与契约逐字一致）。
 var presetPatterns1512 = map[string]string{
-	"preset-corel":          `(.*\.|)(origin-mc\.corel|corel|mc\.corel|apps\.corel|www\.corel)\.(cn|com|app|network)`,
+	"preset-corel":          `(^|\.)(apps\.corel\.com|mc\.corel\.com|origin-mc\.corel\.com|iws\.corel\.com)$`,
+	"preset-adobe":          `(^|\.)(genuine\.adobe\.com|adobegenuine\.com|gc\.adobe\.com)$`,
 	"preset-rhino":          `(.*\.|)(api\.mcneel|accounts\.rhino3d)\.(cn|com|work|net|xyz|app|org)`,
 	"preset-baidu-location": `(api|ps|sv|offnavi|newvector|ulog\.imap|newloc|\.map)\.(baidu|n\.shifen)\.com`,
 	"preset-360":            `(^|\.)(360\.cn|360\.com|so\.com)$`,
@@ -124,8 +125,8 @@ func TestAuditRulesPresetSeed1512(t *testing.T) {
 	if !s.cfg.AuditRulesSeeded {
 		t.Fatal("首次启动应置种子标记")
 	}
-	if len(s.cfg.AuditRules) != 6 {
-		t.Fatalf("预置规则应 6 条，实际 %d：%+v", len(s.cfg.AuditRules), s.cfg.AuditRules)
+	if len(s.cfg.AuditRules) != 7 {
+		t.Fatalf("预置规则应 7 条，实际 %d：%+v", len(s.cfg.AuditRules), s.cfg.AuditRules)
 	}
 	for _, r := range s.cfg.AuditRules {
 		want, ok := presetPatterns1512[r.ID]
@@ -151,8 +152,8 @@ func TestAuditRulesPresetSeed1512(t *testing.T) {
 	if err := json.Unmarshal(cfgBytes, &cfg); err != nil {
 		t.Fatal(err)
 	}
-	if len(cfg.AuditRules) != 6 || !cfg.AuditRulesSeeded {
-		t.Fatalf("落盘应含 6 条预置与种子标记：%d seeded=%v", len(cfg.AuditRules), cfg.AuditRulesSeeded)
+	if len(cfg.AuditRules) != 7 || !cfg.AuditRulesSeeded || !cfg.AuditAdobePresetSeeded {
+		t.Fatalf("落盘应含 7 条预置与种子标记：%d seeded=%v adobeSeeded=%v", len(cfg.AuditRules), cfg.AuditRulesSeeded, cfg.AuditAdobePresetSeeded)
 	}
 	// 删除一条预置后重读配置（模拟重启 loadConfig）不复活。
 	h := s.routes()
@@ -164,7 +165,7 @@ func TestAuditRulesPresetSeed1512(t *testing.T) {
 	if err := s2.loadConfig(); err != nil {
 		t.Fatal(err)
 	}
-	if len(s2.cfg.AuditRules) != 5 || s2.findAuditRule("preset-360") != nil {
+	if len(s2.cfg.AuditRules) != 6 || s2.findAuditRule("preset-360") != nil {
 		t.Fatalf("删除的预置不应复活，实际 %d 条", len(s2.cfg.AuditRules))
 	}
 	// 已有规则但没种子标记（老配置手工写过）：只补标记不注入。
@@ -183,14 +184,14 @@ func TestAuditRulesCRUD1512(t *testing.T) {
 	if code, _ := doJSON1429(t, h, "", "GET", "/api/v1/audit-rules", ""); code != 401 {
 		t.Fatalf("未登录列表应 401，实际 %d", code)
 	}
-	// 列表：六条预置，启用 0。
+	// 列表：七条预置，启用 0。
 	code, resp := doJSON1429(t, h, cookie, "GET", "/api/v1/audit-rules", "")
 	if code != 200 {
 		t.Fatalf("列表应 200，实际 %d %v", code, resp)
 	}
 	rules, _ := resp["rules"].([]any)
-	if len(rules) != 6 || resp["enabled_count"] != float64(0) || resp["agent_min_version"] != "0.1.21" {
-		t.Fatalf("列表应 6 条预置/启用 0/agent 0.1.21：%v", resp)
+	if len(rules) != 7 || resp["enabled_count"] != float64(0) || resp["agent_min_version"] != "0.1.21" {
+		t.Fatalf("列表应 7 条预置/启用 0/agent 0.1.21：%v", resp)
 	}
 	// 新增 domain 规则：*.EXAMPLE.com. 规范化为 example.com。
 	code, resp = doJSON1429(t, h, cookie, "POST", "/api/v1/audit-rules",
@@ -398,8 +399,8 @@ func TestAuditRulesBackup1512(t *testing.T) {
 	var exported map[string]any
 	_ = json.Unmarshal(raw, &exported)
 	items, _ := exported["audit_rules"].([]any)
-	if len(items) != 6 || exported["audit_rules_seeded"] != true {
-		t.Fatalf("备份导出应含 6 条 audit_rules 与种子标记：%v %v", len(items), exported["audit_rules_seeded"])
+	if len(items) != 7 || exported["audit_rules_seeded"] != true || exported["audit_adobe_preset_seeded"] != true {
+		t.Fatalf("备份导出应含 7 条 audit_rules 与种子标记：%v %v %v", len(items), exported["audit_rules_seeded"], exported["audit_adobe_preset_seeded"])
 	}
 	var p importPayload
 	_ = json.Unmarshal(raw, &p)
@@ -412,8 +413,8 @@ func TestAuditRulesBackup1512(t *testing.T) {
 	}); fail != nil {
 		t.Fatalf("恢复应成功，实际失败：%v", fail)
 	}
-	if len(dst.cfg.AuditRules) != 6 || !dst.cfg.AuditRulesSeeded {
-		t.Fatalf("恢复后应 6 条规则＋种子标记，实际 %d seeded=%v", len(dst.cfg.AuditRules), dst.cfg.AuditRulesSeeded)
+	if len(dst.cfg.AuditRules) != 7 || !dst.cfg.AuditRulesSeeded || !dst.cfg.AuditAdobePresetSeeded {
+		t.Fatalf("恢复后应 7 条规则＋种子标记，实际 %d seeded=%v adobeSeeded=%v", len(dst.cfg.AuditRules), dst.cfg.AuditRulesSeeded, dst.cfg.AuditAdobePresetSeeded)
 	}
 	if r := dst.findAuditRule("preset-360"); r == nil || !r.Enabled || !r.Preset {
 		t.Fatalf("恢复后 preset-360 应启用且预置：%+v", r)

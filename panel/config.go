@@ -227,10 +227,14 @@ type PanelConfig struct {
 	// 启用规则随节点配置文档下发（audit_rules 字段），agent
 	// 0.1.21 起在落地节点执行。AuditRulesSeeded 是预置规则种子
 	// 标记：置位后预置规则删了也不自动恢复。旧 config.json 里
-	// 没有这两项时 loadConfig 写入六条预置规则（默认禁用）。
-	AuditRules       []AuditRule `json:"audit_rules,omitempty"`
-	AuditRulesSeeded bool        `json:"audit_rules_seeded,omitempty"`
-	Version          string      `json:"version"`
+	// 没有这两项时 loadConfig 写入七条预置规则（默认禁用）。
+	// AuditAdobePresetSeeded 是 v1.4.117 新增 Adobe 预置的一次性
+	// 补入标记：老面板升级时补入一次（默认禁用），置位后删掉
+	// 不再补入。
+	AuditRules             []AuditRule `json:"audit_rules,omitempty"`
+	AuditRulesSeeded       bool        `json:"audit_rules_seeded,omitempty"`
+	AuditAdobePresetSeeded bool        `json:"audit_adobe_preset_seeded,omitempty"`
+	Version                string      `json:"version"`
 }
 
 // ---------- 内存看门狗设置（v1.4.75） ----------
@@ -1086,7 +1090,7 @@ func (s *Server) loadConfig() error {
 		if err != nil {
 			return err
 		}
-		s.cfg = PanelConfig{AuditRules: presetAuditRules(time.Now().UTC().Format(time.RFC3339)), AuditRulesSeeded: true, Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg(), Watchdog: defaultWatchdogCfg(), HopPorts: defaultHopPorts}
+		s.cfg = PanelConfig{AuditRules: presetAuditRules(time.Now().UTC().Format(time.RFC3339)), AuditRulesSeeded: true, AuditAdobePresetSeeded: true, Username: "admin", PasswordHash: h, Port: s.env.Port, Version: Version, Monitor: defaultMonitorCfg(), Latency: defaultLatencyCfg(), Backup: defaultBackupCfg(), Watchdog: defaultWatchdogCfg(), HopPorts: defaultHopPorts}
 		if s.env.Port == 0 {
 			s.cfg.Port = 11111
 		}
@@ -1151,12 +1155,16 @@ func (s *Server) loadConfig() error {
 		s.cfg.HopPorts = defaultHopPorts
 	}
 	// 审计规则预置种子（v1.4.112）：老 config.json 没有种子标记
-	// 时写入六条预置规则（默认禁用）并落盘；Rhino 预置改窄
-	// 迁移（v1.4.116）：旧预置未被用户改过时自动更新 pattern。
+	// 时写入七条预置规则（默认禁用）并落盘；Rhino 预置改窄
+	// 迁移（v1.4.116）、Corel 预置改窄迁移与 Adobe 预置补入
+	// （v1.4.117）：旧预置未被用户改过时自动更新 pattern，
+	// 新增预置补入一次（默认禁用）。
 	// 落盘失败只记日志、不拦启动（内存里已有，下次保存自然落盘）。
 	seeded := s.seedAuditRules()
 	migrated := s.migrateRhinoPresetAuditRule()
-	if seeded || migrated {
+	migratedCorel := s.migrateCorelPresetAuditRule()
+	adobeSeeded := s.ensureAdobePresetAuditRule()
+	if seeded || migrated || migratedCorel || adobeSeeded {
 		if err := s.saveConfig(); err != nil {
 			log.Printf("审计规则预置种子/迁移落盘失败：%v（规则已在内存，下次保存时落盘）", err)
 		}

@@ -3797,12 +3797,13 @@ const INFO_NOTES = {
   "h204": {"title": "C 链接（上游孪生）", "body": "C 链接＝走上游 SOCKS5 出口的订阅链接（A 是直连，B 是中转）。入站设了上游后，面板另建一条孪生入站（名字带 -C），出 C 链接；原入站回到直连，只出 A 链接。孪生与原入站协议、SNI、证书一致，只端口不同；出口档位孪生自己带，默认自动。原入站上改上游，保存时同步到孪生；撤掉上游，孪生跟着删，C 链接随之消失。孪生上能改的是出口档位与启用状态。", "tut": "nodes"},
   "h205": {"title": "在线状态怎么判", "body": "节点每 60 秒上报一次每人流量；最近 5 分钟内有流量的人算在线。开着代理但完全没流量的，5 分钟后算离线，所以这里是“最近活跃”口径，不是严格的连接在线。离线时长＝现在减最近活跃时间；节点失联那段时间没有上报，活跃时间不刷新，离线时长会把失联时段也算进去。直连、中转、上游链接的流量都算，不区分。", "tut": "subscription"},
   "h206": {"title": "第三方连接怎么算", "body": "第三方客户端不报心跳，这里看的是连接来源 IP：谁的连接从哪个 IP、哪个城市连进来。连接来源不是设备数——同 WiFi 多台设备共用一个 IP，切网络一台设备会有多个 IP，只作参考。经中转的连接由中转机采集真实来源 IP 查城市，位置后标“（经中转）”；多人同时经同一中转路由、无法归属到人时，来源列在下方“中转入口来源（未归属）”里；采集未覆盖时退回标“经中转”。城市由本地离线库定位；运营商移动网络段多为省级出口、只能定到省时显示省份并标“运营商出口”。自家客户端的设备平台在上面“自家客户端设备”区，两边分开统计、不混算。", "tut": "subscription"},
-  "h207": {"title": "审计规则覆盖范围与盲区", "body": "规则只下发启用规则到全部后端节点，由 agent 在落地节点对目标域名匹配拦截。直连（A）、中转（B）、上游（C）三条链路最终都在落地节点出站，三条都在同一处拦截。改完约 60 秒生效（agent 每 60 秒拉一次配置）。节点 agent 须 0.1.21 及以上；旧 agent 忽略规则、其余功能照常，先升级 agent 再启用规则。盲区：纯 IP 访问、客户端不带域名时没有域名可匹配，规则不生效；BT 协议特征、SPAM 端口类流量同样不带域名，本功能做不了。预置六条默认禁用，点一键启用即可；前三条为默认审计站点，后三条为常见类别自写规则。预置被删后不会自动恢复，教程页节点与入站选项卡里有六条可复制的规则文本块，照着逐项填回即可。", "tut": "nodes"},
+  "h207": {"title": "审计规则覆盖范围与盲区", "body": "规则只下发启用规则到全部后端节点，由 agent 在落地节点对目标域名匹配拦截。直连（A）、中转（B）、上游（C）三条链路最终都在落地节点出站，三条都在同一处拦截。改完约 60 秒生效（agent 每 60 秒拉一次配置）。节点 agent 须 0.1.21 及以上；旧 agent 忽略规则、其余功能照常，先升级 agent 再启用规则。盲区：纯 IP 访问、客户端不带域名时没有域名可匹配，规则不生效；BT 协议特征、SPAM 端口类流量同样不带域名，本功能做不了。预置七条默认禁用，点一键启用即可；前四条为软件联网检测，后三条为常见类别自写规则。预置被删后不会自动恢复，教程页节点与入站选项卡里有七条可复制的规则文本块，照着逐项填回即可。", "tut": "nodes"},
   "h208": {"title": "审计规则类型与匹配内容", "body": "域名后缀：填完整域名，例如 example.com，该域名及其全部子域名（www.example.com、a.b.example.com）都会被拦截；不要带协议、端口或路径，*.example.com 会自动按 example.com 处理。正则：对目标域名做正则匹配，Go regexp 语法，例如 (.*\\.)?example\\.com 匹配 example.com 及其子域名；保存时服务端会校验能否编译，匹配空域名的正则（会拦截全部域名）会被拒绝。pattern 最多 512 字符，规则总数最多 200 条。", "tut": "nodes"},
   "h209": {"title": "审计规则名称与描述", "body": "名称必填、最多 64 字，用来在列表与节点日志里认规则；描述选填、最多 200 字，写清这条规则拦什么、为什么拦，方便日后维护。名称与描述不参与匹配，改名不影响拦截效果。", "tut": "nodes"},
   "h210": {"title": "审计记录保留策略", "body": "只记录命中审计规则的域名，普通访问不记录。每条记录含用户、节点、规则、域名、命中次数与首次/末次时间，由节点随约 60 秒一次的流量上报带回。保留最近 5000 条，超出滚动淘汰最旧，记录文件大小另有上限防爆盘；单次上报条数与单条字段长度都有截断。标「未归属」表示这次命中无法归属到具体用户（例如节点未能识别连接所属用户），记录仍保留供排查，不会记到其他人名下。清空记录会删掉全部已保留记录且无法恢复，不影响审计规则本身与后续记录。", "tut": "nodes"},
   "h211": {"title": "入站监控通知", "body": "默认开。关掉后，该入站 TLS 探活首次失败、持续失败提醒与恢复都不发 Telegram；探活照常跑，入站状态显示与审计日志照常记录。中途重新打开后，持续失败的整点提醒与恢复通知按原状态机正常发。设置页提醒选项卡里还有全局开关「入站监控通知」，全局关掉时所有入站都不发；节点整体离线通知是节点级的，不受这两个开关控制。", "tut": "monitor"},
   "h212": {"title": "入站监控通知（全局）", "body": "默认开，这是所有入站 TLS 探活通知的总开关：关掉后所有入站的探活失败、持续提醒与恢复都不发 Telegram，探活、状态显示与审计日志照常。全局开着时，每个入站还可以在自己的新建/编辑弹窗里单独关「监控通知」，只停该入站。两级都开才发。节点整体离线通知不受这个开关控制；要停全部 Telegram 通知，用上面的「启用 Telegram 提醒」总开关。", "tut": "monitor"},
+  "h213": {"title": "快速添加域名", "body": "填域名点「添加」即可，不用打开新增弹窗。两种写法：填 example.com 拦该域名及其全部子域名（www.example.com 等都拦）；填 *.example.com 只拦子域名、不拦主域名 example.com 本身。域名必填，不要带协议、端口或路径，例如不要填 https://example.com/path。目标默认「新建规则」，新规则默认启用、约 60 秒后在各节点生效；也可以选一条已有规则，把域名追加进去，原规则的名称、描述与启用状态不变。同一域名重复添加会提示已存在，不会重复并入。", "tut": "nodes"},
 };
 
 function showInfoNote(id) {
@@ -6368,6 +6369,9 @@ function initSettings() {
   wireListSearch('#audit-rules-search', (q) => { auditRulesSearch = q; auditRulesPage = 1; renderAuditRules(); });
   on('#audit-rules-filter', 'change', (e) => { auditRulesFilter = e.target.value; auditRulesPage = 1; renderAuditRules(); });
   on('#audit-rules-add', 'click', () => openAuditRuleModal(null));
+  // v1.4.117：审计规则页快速添加域名（新建或追加到已有规则）。
+  on('#audit-quick-add', 'click', () => quickAddAuditRule());
+  on('#audit-quick-domain', 'keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); quickAddAuditRule(); } });
   // v1.4.113：审计记录搜索/排序/清空，改动都回到第 1 页防空页。
   wireListSearch('#audit-records-search', (q) => { auditRecordsSearch = q; auditRecordsPage = 1; loadAuditRecords(); });
   on('#audit-records-sort', 'change', (e) => { auditRecordsSort = e.target.value; auditRecordsPage = 1; loadAuditRecords(); });
@@ -9390,6 +9394,7 @@ function renderAuditRules() {
   const wrap = $('#audit-rules-body');
   if (!wrap || !auditRulesCache) return;
   const rules = auditRulesCache.rules || [];
+  renderAuditQuickTargets(rules);
   const summary = '<p class="muted small">共 ' + rules.length + ' 条，已启用 ' + (auditRulesCache.enabled_count || 0) +
     ' 条（上限 ' + (auditRulesCache.max_rules || 200) + ' 条）。只下发启用规则，改完约 60 秒生效；节点 agent 须 ' +
     esc(auditRulesCache.agent_min_version || '0.1.21') + ' 及以上，旧 agent 忽略规则。</p>';
@@ -9458,6 +9463,86 @@ async function deleteAuditRule(rule) {
     toast('已删除审计规则「' + (rule.name || '') + '」', 'ok');
   } catch (e) { toast('删除失败：' + e.message, 'err'); }
   loadAuditRules();
+}
+// ---------- 审计规则快速添加域名（v1.4.117） ----------
+// 填 example.com＝该域名及全部子域名；填 *.example.com＝仅
+// 子域名。新建走现有新增 API（默认启用），追加走现有编辑 API
+// 把域名分支并入目标 pattern，其余字段不变。说明见感叹号 h213。
+function renderAuditQuickTargets(rules) {
+  const sel = $('#audit-quick-target');
+  if (!sel) return;
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">新建规则</option>' +
+    rules.map((r) => '<option value="' + esc(r.id) + '">追加到：' + esc(r.name || '') + '</option>').join('');
+  sel.value = rules.some((r) => r.id === cur) ? cur : '';
+}
+function parseAuditQuickDomain(raw) {
+  let v = String(raw || '').trim().toLowerCase();
+  if (!v) return { error: '请填要添加的域名，例如 example.com 或 *.example.com' };
+  let wildcard = false;
+  if (v.startsWith('*.')) { wildcard = true; v = v.slice(2); }
+  v = v.replace(/^\.+|\.+$/g, '');
+  if (!v || /[\s/:*?#@]/.test(v)) return { error: '域名格式不对：不要带协议、端口或路径，例如 example.com 或 *.example.com' };
+  const labels = v.split('.');
+  if (labels.length < 2) return { error: '域名格式不对：填完整域名，例如 example.com' };
+  let allNumeric = true;
+  for (const lb of labels) {
+    if (!lb || lb.length > 63 || lb.startsWith('-') || lb.endsWith('-') || !/^[a-z0-9-]+$/.test(lb)) {
+      return { error: '域名格式不对：每段只能含字母、数字与连字符，例如 example.com' };
+    }
+    if (!/^[0-9]+$/.test(lb)) allNumeric = false;
+  }
+  if (allNumeric) return { error: '纯 IP 地址无法按域名匹配，请填域名，例如 example.com' };
+  return { wildcard, domain: v };
+}
+function auditQuickBranch(parsed) {
+  const escDomain = parsed.domain.replace(/\./g, '\\.');
+  return parsed.wildcard ? '\\.' + escDomain + '$' : '(^|\\.)' + escDomain + '$';
+}
+function auditQuickExists(rule, parsed) {
+  if (!rule) return false;
+  if (rule.kind === 'domain') return rule.pattern === parsed.domain;
+  const pat = String(rule.pattern || '');
+  if (pat.includes(auditQuickBranch(parsed))) return true;
+  // 已有普通域名分支覆盖全部子域名时，泛域名也算已存在。
+  if (parsed.wildcard && pat.includes(auditQuickBranch({ wildcard: false, domain: parsed.domain }))) return true;
+  return false;
+}
+async function quickAddAuditRule() {
+  const inp = $('#audit-quick-domain');
+  const sel = $('#audit-quick-target');
+  if (!inp) return;
+  const parsed = parseAuditQuickDomain(inp.value);
+  if (parsed.error) { toast(parsed.error, 'err'); return; }
+  const targetId = sel ? sel.value : '';
+  try {
+    if (!targetId) {
+      const body = parsed.wildcard
+        ? { name: '泛域名拦截：*.' + parsed.domain, description: '快速添加：拦截 *.' + parsed.domain + '（仅子域名，不含主域名）。', kind: 'regexp', pattern: auditQuickBranch(parsed), enabled: true }
+        : { name: '域名拦截：' + parsed.domain, description: '快速添加：拦截 ' + parsed.domain + ' 及其全部子域名。', kind: 'domain', pattern: parsed.domain, enabled: true };
+      await apiPost('/api/v1/audit-rules', body);
+      toast('已添加审计规则「' + body.name + '」（已启用），约 60 秒后在各节点生效（需 agent 0.1.21+）', 'ok');
+    } else {
+      const rules = (auditRulesCache && auditRulesCache.rules) || [];
+      const rule = rules.find((r) => r.id === targetId);
+      if (!rule) { toast('规则列表还没加载完，稍后再试', 'err'); return; }
+      if (auditQuickExists(rule, parsed)) {
+        toast('「' + (parsed.wildcard ? '*.' : '') + parsed.domain + '」已在规则「' + (rule.name || '') + '」里，不重复添加', 'err');
+        return;
+      }
+      const branch = auditQuickBranch(parsed);
+      const pattern = rule.kind === 'domain'
+        ? '(^|\\.)' + String(rule.pattern || '').replace(/\./g, '\\.') + '$|' + branch
+        : '(' + String(rule.pattern || '') + ')|' + branch;
+      await api('/api/v1/audit-rules/' + encodeURIComponent(rule.id), {
+        method: 'PUT',
+        body: JSON.stringify({ name: rule.name, description: rule.description || '', kind: 'regexp', pattern, enabled: !!rule.enabled }),
+      });
+      toast('已把「' + (parsed.wildcard ? '*.' : '') + parsed.domain + '」追加到审计规则「' + (rule.name || '') + '」，约 60 秒后在各节点生效（需 agent 0.1.21+）', 'ok');
+    }
+    inp.value = '';
+    loadAuditRules();
+  } catch (e) { toast('添加失败：' + e.message, 'err'); }
 }
 // ---------- 审计记录（v1.4.113，审计规则页下方） ----------
 // 只记命中审计规则的域名；服务端分页/搜索/排序（与审计日志
