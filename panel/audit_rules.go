@@ -54,13 +54,24 @@ const (
 	// presetCorelDescription Corel 预置现说明（与 pattern 同步）。
 	presetCorelDescription = "拦截 Corel 注册与授权验证域名（apps.corel.com、mc.corel.com、origin-mc.corel.com、iws.corel.com）；官网与在线内容不拦。"
 
-	// presetAdobePattern Adobe 预置正则（v1.4.117 新增）：只拦
-	// 正版校验域名（genuine.adobe.com、adobegenuine.com 及其
-	// 子域名、gc.adobe.com），登录、授权服务与云端接口不拦。
-	// 两端锚定防误伤同名后缀域名。
-	presetAdobePattern = `(^|\.)(genuine\.adobe\.com|adobegenuine\.com|gc\.adobe\.com)$`
-	// presetAdobeDescription Adobe 预置说明（与 pattern 同步）。
-	presetAdobeDescription = "拦截 Adobe 正版校验域名（genuine.adobe.com、adobegenuine.com、gc.adobe.com）；登录、授权服务与云端接口不拦。"
+	// presetAdobePatternV1 Adobe 预置旧正则（v1.4.117）：只拦
+	// genuine.adobe.com、adobegenuine.com 与 gc.adobe.com。
+	// 仅供迁移比对：现网规则 pattern 与它逐字相同（用户没改
+	// 过）才自动扩充（同 Rhino/Corel 口径）。
+	presetAdobePatternV1 = `(^|\.)(genuine\.adobe\.com|adobegenuine\.com|gc\.adobe\.com)$`
+	// presetAdobePattern Adobe 预置现正则（v1.4.118 起扩充）：
+	// 拦正版校验域名（genuine.adobe.com、adobegenuine.com、
+	// gc.adobe.com、ic.adobe.io、cc-api-data.adobe.io、
+	// agsupdate.adobe.com，含各自子域名）、官方 Genuine 端点
+	// gocart-web-prod-* 前缀的 elb.amazonaws.com 主机（只拦该
+	// 前缀，不整封 elb.amazonaws.com）、恰好 10 位小写字母
+	// 数字的随机验证域名（<10 位>.adobe.io）与 adobestats.io
+	// 及其全部子域名。登录、授权服务与云端 AI 接口不拦。两端
+	// 锚定防误伤同名后缀与仿冒域名（如 fakeic.adobe.io、
+	// ic.adobe.io.evil.com 不命中）。
+	presetAdobePattern = `(^|\.)(genuine\.adobe\.com|adobegenuine\.com|gc\.adobe\.com|ic\.adobe\.io|cc-api-data\.adobe\.io|agsupdate\.adobe\.com|adobestats\.io)$|^gocart-web-prod-[a-z0-9-]+(\.[a-z0-9-]+)*\.elb\.amazonaws\.com$|^[a-z0-9]{10}\.adobe\.io$`
+	// presetAdobeDescription Adobe 预置现说明（与 pattern 同步）。
+	presetAdobeDescription = "拦截 Adobe 正版校验与随机验证域名（genuine.adobe.com、adobegenuine.com、gc.adobe.com、ic.adobe.io、cc-api-data.adobe.io、agsupdate.adobe.com、adobestats.io、随机 10 位 .adobe.io 等）；登录、授权与云端 AI 不拦。"
 )
 
 // AuditRule 一条审计规则（面板侧存储形状）。
@@ -179,8 +190,9 @@ func (s *Server) ensureAdobePresetAuditRule() bool {
 	return true
 }
 
-// migratePresetAuditRule 预置改窄迁移（Rhino v1.4.116、Corel
-// v1.4.117 同口径）：预置只在首次种子时写入，已升级面板的规则
+// migratePresetAuditRule 预置 pattern 迁移（Rhino v1.4.116、
+// Corel v1.4.117 改窄，Adobe v1.4.118 扩充，同口径）：预置只
+// 在首次种子时写入，已升级面板的规则
 // 表里仍是旧正则，只改预置定义对现网无效。启动加载时若该预置
 // 的 pattern 与旧预置逐字相同（用户没改过），把 pattern 与
 // description 更新为新版，Enabled、CreatedAt 等其余字段原样
@@ -205,6 +217,11 @@ func (s *Server) migrateRhinoPresetAuditRule() bool {
 // migrateCorelPresetAuditRule Corel 预置改窄迁移（v1.4.117）。
 func (s *Server) migrateCorelPresetAuditRule() bool {
 	return s.migratePresetAuditRule("preset-corel", presetCorelPatternV1, presetCorelPattern, presetCorelDescription)
+}
+
+// migrateAdobePresetAuditRule Adobe 预置扩充迁移（v1.4.118）。
+func (s *Server) migrateAdobePresetAuditRule() bool {
+	return s.migratePresetAuditRule("preset-adobe", presetAdobePatternV1, presetAdobePattern, presetAdobeDescription)
 }
 
 // enabledAuditRuleDocs 下发用的启用规则列表（存储顺序；无启用

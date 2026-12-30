@@ -23,15 +23,15 @@ import (
 )
 
 func TestVersion1512(t *testing.T) {
-	if Version != "1.4.117" {
-		t.Fatalf("Version 应为 1.4.117，实际 %q", Version)
+	if Version != "1.4.118" {
+		t.Fatalf("Version 应为 1.4.118，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.117" {
-		t.Fatalf("VERSION 文件应为 1.4.117，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.118" {
+		t.Fatalf("VERSION 文件应为 1.4.118，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -71,7 +71,7 @@ func TestChangelog1512(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.117** 为准", "审计规则", "audit_rules", "0.1.21",
+		"面板版本现状以 **1.4.118** 为准", "审计规则", "audit_rules", "0.1.21",
 		"名称：Corel 软件联网检测域名拦截", "名称：QQ 管家域名拦截",
 		"类型：regexp", "example.com", "BT 协议", "SPAM",
 	} {
@@ -112,7 +112,7 @@ func TestChangelog1512(t *testing.T) {
 // presetPatterns1512 七条预置的期望 pattern（与契约逐字一致）。
 var presetPatterns1512 = map[string]string{
 	"preset-corel":          `(^|\.)(apps\.corel\.com|mc\.corel\.com|origin-mc\.corel\.com|iws\.corel\.com)$`,
-	"preset-adobe":          `(^|\.)(genuine\.adobe\.com|adobegenuine\.com|gc\.adobe\.com)$`,
+	"preset-adobe":          `(^|\.)(genuine\.adobe\.com|adobegenuine\.com|gc\.adobe\.com|ic\.adobe\.io|cc-api-data\.adobe\.io|agsupdate\.adobe\.com|adobestats\.io)$|^gocart-web-prod-[a-z0-9-]+(\.[a-z0-9-]+)*\.elb\.amazonaws\.com$|^[a-z0-9]{10}\.adobe\.io$`,
 	"preset-rhino":          `(.*\.|)(api\.mcneel|accounts\.rhino3d)\.(cn|com|work|net|xyz|app|org)`,
 	"preset-baidu-location": `(api|ps|sv|offnavi|newvector|ulog\.imap|newloc|\.map)\.(baidu|n\.shifen)\.com`,
 	"preset-360":            `(^|\.)(360\.cn|360\.com|so\.com)$`,

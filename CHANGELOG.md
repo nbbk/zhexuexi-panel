@@ -2,6 +2,15 @@
 
 面板与中转的版本更新记录（v1.2.2 起，按版本从旧到新）。
 
+### v1.4.118 更新
+
+- 审计预置 Adobe 规则扩充：预置「Adobe 软件联网检测域名拦截」匹配范围扩充为正版校验与随机验证域名。在原有 genuine.adobe.com、adobegenuine.com、gc.adobe.com 基础上，新增应用内正版校验域名 ic.adobe.io、cc-api-data.adobe.io 与 AGS 自更新域名 agsupdate.adobe.com（含各自子域名）、遥测与随机验证域名 adobestats.io 及其全部子域名、恰好 10 位小写字母数字的随机验证域名（<10 位>.adobe.io），以及官方 Genuine 端点 gocart-web-prod-* 前缀的 elb.amazonaws.com 主机（只拦该前缀，不整封 elb.amazonaws.com）。pattern 两端锚定，同名后缀与仿冒域名不命中；登录、授权与云端 AI 接口域名不拦，软件的登录、授权与在线 AI 功能在走节点时可正常访问。说明文案同步，面板教程页与 TUTORIAL.md 的可复制规则文本块同步新 pattern。
+- 旧预置自动迁移：已有面板升级后若该预置 pattern 仍是 v1.4.117 旧版原文（未被手动改过），启动加载时自动更新为新版 pattern 与说明，启用状态、创建时间、名称等其余字段保留；手动改过 pattern 的规则不做任何改动。迁移与 Rhino、Corel 预置共用同一机制，幂等随配置落盘；启用中的规则升级后下次配置下发（约 60 秒内）按新范围拦截。
+- 测试：新增 Go panel_1518_test.go（版本/CHANGELOG/教程口径、新 pattern 命中与放行双列表、迁移三例、种子预置为新版）；新增 jsdom test-1518.js（教程可复制块新 pattern、版本口径）；panel_1512_test.go 预置 pattern 期望同步新版；其余写死版本号断言升到 1.4.118。
+- 升级注意：重跑 panel-install.sh 即可；升级顺序先中转面板再管理面板；agent 与客户端不用动。
+
+---
+
 ### v1.4.117 更新
 
 - 审计预置新增 Adobe 规则：新增预置「Adobe 软件联网检测域名拦截」，只拦正版校验域名（genuine.adobe.com、adobegenuine.com 及其子域名、gc.adobe.com），登录、授权服务与云端接口不拦，软件的在线与 AI 功能在走节点时可正常访问。预置总数变为七条，默认禁用、一键启用；已有面板升级后自动补入一次（默认禁用），补入标记随配置与整机备份保存，删掉后不会再补入。

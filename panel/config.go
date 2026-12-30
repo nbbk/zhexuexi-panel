@@ -1157,14 +1157,15 @@ func (s *Server) loadConfig() error {
 	// 审计规则预置种子（v1.4.112）：老 config.json 没有种子标记
 	// 时写入七条预置规则（默认禁用）并落盘；Rhino 预置改窄
 	// 迁移（v1.4.116）、Corel 预置改窄迁移与 Adobe 预置补入
-	// （v1.4.117）：旧预置未被用户改过时自动更新 pattern，
-	// 新增预置补入一次（默认禁用）。
+	// （v1.4.117）、Adobe 预置扩充迁移（v1.4.118）：旧预置未被
+	// 用户改过时自动更新 pattern，新增预置补入一次（默认禁用）。
 	// 落盘失败只记日志、不拦启动（内存里已有，下次保存自然落盘）。
 	seeded := s.seedAuditRules()
 	migrated := s.migrateRhinoPresetAuditRule()
 	migratedCorel := s.migrateCorelPresetAuditRule()
+	migratedAdobe := s.migrateAdobePresetAuditRule()
 	adobeSeeded := s.ensureAdobePresetAuditRule()
-	if seeded || migrated || migratedCorel || adobeSeeded {
+	if seeded || migrated || migratedCorel || migratedAdobe || adobeSeeded {
 		if err := s.saveConfig(); err != nil {
 			log.Printf("审计规则预置种子/迁移落盘失败：%v（规则已在内存，下次保存时落盘）", err)
 		}

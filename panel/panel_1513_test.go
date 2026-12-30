@@ -30,15 +30,15 @@ import (
 )
 
 func TestVersion1513(t *testing.T) {
-	if Version != "1.4.117" {
-		t.Fatalf("Version 应为 1.4.117，实际 %q", Version)
+	if Version != "1.4.118" {
+		t.Fatalf("Version 应为 1.4.118，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.117" {
-		t.Fatalf("VERSION 文件应为 1.4.117，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.118" {
+		t.Fatalf("VERSION 文件应为 1.4.118，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -68,7 +68,7 @@ func TestChangelog1513(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.117** 为准", "realm 版本锁定为 v2.9.6",
+		"面板版本现状以 **1.4.118** 为准", "realm 版本锁定为 v2.9.6",
 		"镜像下载并校验 SHA256", "REALM_VERSION",
 		"审计记录", "audit_hits", "5000", "未归属", "只记录命中审计规则的域名",
 	} {

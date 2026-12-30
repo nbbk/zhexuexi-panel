@@ -10,15 +10,15 @@ import (
 )
 
 func TestVersion1516(t *testing.T) {
-	if Version != "1.4.117" {
-		t.Fatalf("Version 应为 1.4.117，实际 %q", Version)
+	if Version != "1.4.118" {
+		t.Fatalf("Version 应为 1.4.118，实际 %q", Version)
 	}
 	vb, err := os.ReadFile("VERSION")
 	if err != nil {
 		t.Fatalf("读 VERSION 失败：%v", err)
 	}
-	if strings.TrimSpace(string(vb)) != "1.4.117" {
-		t.Fatalf("VERSION 文件应为 1.4.117，实际 %q", strings.TrimSpace(string(vb)))
+	if strings.TrimSpace(string(vb)) != "1.4.118" {
+		t.Fatalf("VERSION 文件应为 1.4.118，实际 %q", strings.TrimSpace(string(vb)))
 	}
 }
 
@@ -51,7 +51,7 @@ func TestTutorial1516(t *testing.T) {
 		t.Fatalf("读 TUTORIAL.md 失败：%v", err)
 	}
 	for _, want := range []string{
-		"面板版本现状以 **1.4.117** 为准",
+		"面板版本现状以 **1.4.118** 为准",
 		"pattern：" + presetRhinoPattern,
 		"只拦授权验证与账号域名",
 		"自动更新为新版",
